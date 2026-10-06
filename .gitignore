@@ -76,3 +76,6 @@ infra/**/terraform.tfvars
 .claude/worktrees/
 .claude/skills/*-workspace/
 
+
+# example/ one-shot outputs (metrics, videos, plots)
+example/**/runs/

@@ -1,0 +1,730 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning Report</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --border: rgba(11, 11, 11, 0.10);
+  --hover: rgba(11, 11, 11, 0.04);
+  --select: rgba(42, 120, 214, 0.10);
+  --algo-1: #2a78d6;
+  --algo-2: #eb6834;
+  --algo-3: #4a3aa7;
+  --algo-4: #008300;
+  --algo-5: #e34948;
+  --survived: #1baf7a;
+  --cart-out: #eda100;
+  --pole-fell: #e87ba4;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #ffffff;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --border: rgba(255, 255, 255, 0.10);
+    --hover: rgba(255, 255, 255, 0.05);
+    --select: rgba(57, 135, 229, 0.18);
+    --algo-1: #3987e5;
+    --algo-2: #d95926;
+    --algo-3: #9085e9;
+    --algo-4: #008300;
+    --algo-5: #e66767;
+    --survived: #199e70;
+    --cart-out: #c98500;
+    --pole-fell: #d55181;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d;
+  --surface: #1a1a19;
+  --ink: #ffffff;
+  --ink-2: #c3c2b7;
+  --muted: #898781;
+  --grid: #2c2c2a;
+  --axis: #383835;
+  --border: rgba(255, 255, 255, 0.10);
+  --hover: rgba(255, 255, 255, 0.05);
+  --select: rgba(57, 135, 229, 0.18);
+  --algo-1: #3987e5;
+  --algo-2: #d95926;
+  --algo-3: #9085e9;
+  --algo-4: #008300;
+  --algo-5: #e66767;
+  --survived: #199e70;
+  --cart-out: #c98500;
+  --pole-fell: #d55181;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 12px; }
+h3 { font-size: 13px; margin: 0 0 8px; color: var(--ink-2); font-weight: 600; }
+.sub { color: var(--ink-2); margin: 0 0 24px; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.grid-detail { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; }
+@media (max-width: 860px) { .grid2, .grid3, .grid-detail { grid-template-columns: minmax(0, 1fr); } }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--ink-2); font-size: 12px; margin-bottom: 6px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.sw.line { height: 2px; width: 14px; border-radius: 1px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .dlabel { fill: var(--ink-2); font-size: 12px; font-weight: 600; }
+.chart .axlabel { fill: var(--muted); font-size: 11px; }
+.tip {
+  position: absolute; pointer-events: none; z-index: 5;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  padding: 8px 10px; font-size: 12px; white-space: nowrap; display: none;
+}
+.tip b { display: block; margin-bottom: 2px; }
+.tip .row { display: flex; align-items: center; gap: 6px; color: var(--ink-2); }
+.tip .row .v { margin-left: auto; padding-left: 12px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tabs button {
+  font: inherit; font-size: 13px; cursor: pointer;
+  background: transparent; color: var(--ink-2);
+  border: 1px solid var(--border); border-radius: 999px; padding: 4px 12px;
+}
+.tabs button[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--grid); text-align: right; white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; background: var(--surface); }
+th:first-child, td:first-child { text-align: left; }
+td { font-variant-numeric: tabular-nums; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--hover); }
+tbody tr.sel { background: var(--select); }
+.stage { display: inline-flex; align-items: center; gap: 6px; }
+video { width: 100%; border-radius: 8px; border: 1px solid var(--border); background: #fff; display: block; }
+.novideo { color: var(--muted); padding: 32px 0; text-align: center; border: 1px dashed var(--border); border-radius: 8px; }
+.kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.kv > div { border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.kv .k { color: var(--muted); font-size: 11px; }
+.kv .v { font-size: 18px; font-weight: 600; }
+.kv .v small { font-size: 12px; font-weight: 400; color: var(--ink-2); }
+.note { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.algo-block + .algo-block { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--grid); }
+.algo-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.algo-head .name { font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+.algo-head .headline { color: var(--ink-2); }
+.algo-head .family { color: var(--muted); font-size: 12px; font-weight: 400; }
+.metric-group + .metric-group { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--grid); }
+.metric-group > h3 { font-size: 14px; color: var(--ink); display: flex; align-items: center; gap: 8px; }
+.algo-head .headline b { color: var(--ink); }
+.spans { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.spans li { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.spans li:hover { background: var(--hover); }
+.spans .when { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.spans .what { color: var(--ink); }
+.spans .what small { color: var(--muted); }
+@media (max-width: 600px) { .spans li { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.envnav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.envnav a, .envnav span {
+  font-size: 13px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--border);
+  color: var(--ink-2); text-decoration: none;
+}
+.envnav a:hover { background: var(--hover); }
+.envnav span[aria-current] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.taskbox { display: grid; gap: 6px; margin: -12px 0 20px; padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-2); }
+.taskbox b { color: var(--ink); margin-right: 10px; }
+</style>
+
+</head>
+<body>
+<main>
+  <nav class="envnav" id="envnav"></nav>
+  <h1 id="title"></h1>
+  <p class="sub" id="subtitle"></p>
+  <div class="taskbox" id="taskbox"></div>
+
+  <section class="card">
+    <h2>何エピソード学習したときに、エージェントはどうなっていたか</h2>
+    <div class="legend" id="stage-legend"></div>
+    <div id="stages"></div>
+    <p class="note" id="stage-note"></p>
+  </section>
+
+  <section class="card">
+    <h2>評価の報酬（エピソード合計）</h2>
+    <div class="legend" id="ret-legend"></div>
+    <div class="chart" id="ret-chart"></div>
+    <p class="note" id="ret-note"></p>
+  </section>
+
+  <section class="card">
+    <h2>評価エピソードの終わり方</h2>
+    <div class="legend" id="oc-legend"></div>
+    <div class="grid3" id="oc-charts"></div>
+  </section>
+
+  <section class="card">
+    <h2>報酬などの指標の推移</h2>
+    <div id="metric-charts"></div>
+    <p class="note">いずれも横軸は学習エピソード数、値は評価時点ごとの seed 平均。点をクリックすると下に動画を表示します。</p>
+  </section>
+
+  <section class="card">
+    <h2>価値関数の予測の推移</h2>
+    <p class="note" style="margin:0 0 12px">
+      <b>予測</b>＝エピソード開始時点でエージェント自身が見積もった「この先もらえる報酬の割引合計」V(s₀)
+      （PPO / A2C / TRPO は価値関数、DQN は max Q、QR-DQN は分位点の平均の max）。
+      <b>実際</b>＝その評価エピソードで実際に得た割引リターン G₀。時間切れで打ち切られた場合は、学習時と同じく打ち切り時点の予測値で補う。
+      <b>予測誤差</b>＝エピソード中の各ステップでの |予測 − 実際| の平均。
+    </p>
+    <div id="value-charts"></div>
+  </section>
+
+  <section class="card">
+    <h2>評価時点の詳細</h2>
+    <div class="tabs" id="tabs"></div>
+    <div class="grid-detail">
+      <div>
+        <h3 id="detail-title"></h3>
+        <div id="video-box"></div>
+        <div class="kv" id="detail-kv"></div>
+        <h3 style="margin-top:16px">この動画のエピソードでの価値予測（1 ステップごと）</h3>
+        <div class="legend" id="trace-legend"></div>
+        <div class="chart" id="trace-chart"></div>
+        <p class="note" id="trace-note"></p>
+      </div>
+      <div class="table-wrap"><table id="points"></table></div>
+    </div>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = /*DATA*/;
+const ENV = DATA.env;
+
+// ---- constants & helpers -------------------------------------------------
+const OUTCOME_COLORS = ["var(--survived)", "var(--cart-out)", "var(--pole-fell)"];
+const OUTCOMES = ENV.outcomes.map((o, i) => ({ ...o, color: OUTCOME_COLORS[i] }));
+const STAGES = {
+  stable: { label: `安定（${OUTCOMES[0].label}が ${Math.round(DATA.stable_rate * 100)}% 以上）`, short: "安定", color: OUTCOMES[0].color },
+};
+for (const o of OUTCOMES.slice(1)) STAGES[o.key] = { label: `${o.label}が最多`, short: o.short, color: o.color };
+
+const ALGO_COLORS = ["var(--algo-1)", "var(--algo-2)", "var(--algo-3)", "var(--algo-4)", "var(--algo-5)"];
+const ALGO_INFO = {
+  ppo: { label: "PPO", family: "方策勾配 ・ SB3" },
+  a2c: { label: "A2C", family: "方策勾配 ・ SB3" },
+  trpo: { label: "TRPO", family: "方策勾配 ・ sb3-contrib" },
+  dqn: { label: "DQN", family: "価値ベース ・ SB3" },
+  qrdqn: { label: "QR-DQN", family: "価値ベース（分布型） ・ sb3-contrib" },
+};
+const NS = "http://www.w3.org/2000/svg";
+const $ = (id) => document.getElementById(id);
+const fmt = (v, d = 1) => (v === null || v === undefined || !Number.isFinite(v) ? "–" : Number(v).toFixed(d));
+const pct = (v) => `${Math.round(v * 100)}%`;
+const epi = (v) => Math.round(v).toLocaleString();
+const finite = (v) => v !== null && v !== undefined && Number.isFinite(v);
+
+const algos = DATA.algos.map((a) => ({
+  ...a,
+  color: ALGO_COLORS[a.slot % ALGO_COLORS.length],
+  label: (ALGO_INFO[a.algo] || {}).label || a.algo.toUpperCase(),
+  family: (ALGO_INFO[a.algo] || {}).family || "",
+}));
+const xMaxAll = Math.max(1, ...algos.flatMap((a) => a.points.map((p) => p.train_episodes)));
+const algoXMax = (a) => Math.max(1, ...a.points.map((p) => p.train_episodes));
+const has = (a, k) => a.points.some((p) => finite(p[k]));
+// Return axis: the env's usual range, widened if any value falls outside.
+const allRets = algos.flatMap((a) => a.points.flatMap((p) => [p.eval_mean, p.train_return].filter(finite)));
+const RET_MIN = Math.min(ENV.return_range[0], ...allRets);
+const RET_MAX = Math.max(ENV.return_range[1], ...allRets);
+const state = { algo: algos.length ? algos[0].algo : null, idx: null };
+
+function svgEl(tag, attrs, parent) {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (parent) parent.appendChild(el);
+  return el;
+}
+
+function niceStep(raw) {
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw);
+}
+function rangeTicks(lo, hi, n = 4) {
+  const step = niceStep((hi - lo) / n || 1);
+  const out = [];
+  for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(Number(v.toPrecision(12)));
+  return out;
+}
+function fmtAuto(v) {
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a >= 100) return v.toFixed(0);
+  if (a >= 1e-3) return String(Number(v.toPrecision(3)));
+  return v.toExponential(1);
+}
+
+// Plot frame: x = 0..xMax, y = yMin..yMax.
+function frame(el, { height, yMin = 0, yMax, xMax, yFmt, right = 16, xLabel = "学習エピソード数" }) {
+  el.innerHTML = "";
+  const W = Math.max(el.clientWidth, 280);
+  const m = { t: 8, r: right, b: 36, l: 48 };
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${height}`, width: W, height }, el);
+  const iw = W - m.l - m.r, ih = height - m.t - m.b;
+  const x = (v) => m.l + (v / xMax) * iw;
+  const y = (v) => m.t + ih - ((v - yMin) / (yMax - yMin)) * ih;
+  for (const t of rangeTicks(yMin, yMax, 4)) {
+    svgEl("line", { x1: m.l, x2: m.l + iw, y1: y(t), y2: y(t), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+    svgEl("text", { x: m.l - 6, y: y(t) + 4, "text-anchor": "end" }, svg).textContent = yFmt ? yFmt(t) : fmtAuto(t);
+  }
+  const base = yMin <= 0 && yMax >= 0 ? 0 : yMin;
+  svgEl("line", { x1: m.l, x2: m.l + iw, y1: y(base), y2: y(base), stroke: "var(--axis)", "stroke-width": 1 }, svg);
+  for (const t of rangeTicks(0, xMax, 5)) {
+    if (t > xMax) continue;
+    svgEl("text", { x: x(t), y: m.t + ih + 16, "text-anchor": "middle" }, svg).textContent = t.toLocaleString();
+  }
+  svgEl("text", { x: m.l + iw, y: m.t + ih + 32, "text-anchor": "end", class: "axlabel" }, svg).textContent = xLabel;
+  return { svg, x, y, m, iw, ih, W };
+}
+
+const tip = $("tip");
+function showTip(el, px, py, html) {
+  tip.innerHTML = html;
+  tip.style.display = "block";
+  const r = el.getBoundingClientRect();
+  const tw = tip.offsetWidth;
+  let left = r.left + window.scrollX + px + 14;
+  if (left + tw > window.scrollX + document.documentElement.clientWidth - 8) left -= tw + 28;
+  tip.style.left = `${left}px`;
+  tip.style.top = `${r.top + window.scrollY + py - 10}px`;
+}
+const hideTip = () => { tip.style.display = "none"; };
+const tipRow = (swatch, label, value) =>
+  `<div class="row">${swatch}${label}<span class="v">${value}</span></div>`;
+const stageTag = (s) =>
+  `<span class="stage"><span class="sw" style="background:${STAGES[s].color}"></span>${STAGES[s].short}</span>`;
+const lineSwatch = (color, dash) => dash
+  ? `<span class="sw line" style="background:none;border-top:2px dashed ${color};height:0"></span>`
+  : `<span class="sw line" style="background:${color}"></span>`;
+
+function pointTip(a, p) {
+  return `<b>${a.label} ・ ${epi(p.train_episodes)} エピソード</b>` +
+    tipRow("", "env step", p.step.toLocaleString()) +
+    tipRow(lineSwatch(a.color), "平均報酬", fmt(p.eval_mean)) +
+    tipRow("", "最小〜最大", `${fmt(p.eval_min)}〜${fmt(p.eval_max)}`) +
+    tipRow("", "平均ステップ数", fmt(p.steps_mean, 0)) +
+    tipRow("", "状態", stageTag(p.stage));
+}
+
+// ---- 1. stage timeline -------------------------------------------------
+function spanText(a, s) {
+  const pts = a.points.slice(s.first, s.last + 1);
+  const e0 = pts[0].train_episodes, e1 = pts[pts.length - 1].train_episodes;
+  const when = s.first === s.last ? `${epi(e0)} エピソード時点` : `${epi(e0)}〜${epi(e1)} エピソード`;
+  const rets = pts.map((p) => p.eval_mean);
+  const lo = Math.min(...rets), hi = Math.max(...rets);
+  const rr = lo === hi ? fmt(lo, 0) : `${fmt(lo, 0)}〜${fmt(hi, 0)}`;
+  const s0 = pts[0].step, s1 = pts[pts.length - 1].step;
+  const steps = s0 === s1 ? `step ${s0.toLocaleString()}` : `step ${s0.toLocaleString()}〜${s1.toLocaleString()}`;
+  return { when, what: `${stageTag(s.stage)}<small>　平均報酬 ${rr}（評価 ${pts.length} 回、${steps}）</small>` };
+}
+
+function headline(a) {
+  const pts = a.points;
+  const last = pts[pts.length - 1];
+  const firstStable = pts.findIndex((p) => p.stage === "stable");
+  if (firstStable < 0) return `最後まで安定せず（最終: ${STAGES[last.stage].short}、平均報酬 ${fmt(last.eval_mean, 0)}）`;
+  const first = `初めて安定したのは <b>${epi(pts[firstStable].train_episodes)} エピソード</b>`;
+  if (last.stage !== "stable") return `${first}。ただし最終評価は${STAGES[last.stage].short}（平均報酬 ${fmt(last.eval_mean, 0)}）で、安定は定着せず`;
+  let from = pts.length - 1;
+  while (from > 0 && pts[from - 1].stage === "stable") from--;
+  const settled = `<b>${epi(pts[from].train_episodes)} エピソード</b>以降は最後まで安定`;
+  return from === firstStable ? settled : `${first}、${settled}`;
+}
+
+function stageStrip(el, a) {
+  const f = frame(el, { height: 64, yMax: 1, xMax: xMaxAll, yFmt: () => "" });
+  svgEl("rect", { x: f.m.l, y: f.m.t - 1, width: f.iw, height: f.ih + 1, fill: "var(--surface)" }, f.svg);
+  a.points.forEach((p, i) => {
+    const x0 = f.x(i === 0 ? 0 : a.points[i - 1].train_episodes);
+    const x1 = f.x(p.train_episodes);
+    const w = Math.max(1, x1 - x0 - 2); // 2px surface gap between segments
+    const r = svgEl("rect", { x: x0 + 1, y: f.m.t + 2, width: w, height: f.ih - 4, rx: 3, fill: STAGES[p.stage].color, style: "cursor:pointer" }, f.svg);
+    r.addEventListener("mousemove", (evt) => {
+      const rr = f.svg.getBoundingClientRect();
+      showTip(el, evt.clientX - rr.left, evt.clientY - rr.top, pointTip(a, p));
+    });
+    r.addEventListener("mouseleave", hideTip);
+    r.addEventListener("click", () => selectPoint(a.algo, i, true));
+  });
+}
+
+function renderStages() {
+  $("stage-legend").innerHTML = Object.values(STAGES).map((s) =>
+    `<span><span class="sw" style="background:${s.color}"></span>${s.label}</span>`).join("");
+  $("stages").innerHTML = "";
+  for (const a of algos) {
+    const block = document.createElement("div");
+    block.className = "algo-block";
+    block.innerHTML = `<div class="algo-head"><span class="name">${lineSwatch(a.color)}${a.label} <span class="family">${a.family}</span></span><span class="headline">${headline(a)}</span></div>`;
+    const strip = document.createElement("div");
+    strip.className = "chart";
+    block.appendChild(strip);
+    const ul = document.createElement("ul");
+    ul.className = "spans";
+    ul.innerHTML = a.spans.map((s, k) => {
+      const t = spanText(a, s);
+      return `<li data-k="${k}"><span class="when">${t.when}</span><span class="what">${t.what}</span></li>`;
+    }).join("");
+    ul.querySelectorAll("li").forEach((li) => li.addEventListener("click", () =>
+      selectPoint(a.algo, a.spans[Number(li.dataset.k)].last, true)));
+    block.appendChild(ul);
+    $("stages").appendChild(block);
+    stageStrip(strip, a);
+  }
+  const n = algos.map((a) => `${a.label} ${a.n_seeds} seed`).join(" / ");
+  $("stage-note").textContent =
+    `各評価時点で ${n} の評価エピソード（seed ごとに 10 本、固定 seed ${DATA.eval_seed_base}〜）をまとめて判定。` +
+    `横軸は評価時点までに終えた学習エピソード数（seed 平均）。`;
+}
+
+// ---- 2. generic line chart over training episodes ----------------------
+// series: [{a, name, color, dash, value: (point) => number|null}]
+function multiLine(el, series, { height = 220, yMin, yMax, xMax = xMaxAll, ref, refLabel, right = 16, labels = true } = {}) {
+  const pts = series.flatMap((sr) => sr.a.points
+    .map((p, i) => ({ sr, p, i, v: sr.value(p) }))
+    .filter((q) => finite(q.v)));
+  if (!pts.length) { el.innerHTML = `<div class="novideo">データなし</div>`; return; }
+  const vs = pts.map((q) => q.v);
+  const lo = yMin ?? Math.min(0, ...vs);
+  const hiRaw = yMax ?? Math.max(0, ...vs);
+  const hi = yMax ?? (hiRaw === lo ? lo + 1 : hiRaw + (hiRaw - lo) * 0.08);
+  const f = frame(el, { height, yMin: lo, yMax: hi, xMax, right });
+  if (ref !== undefined && ref !== null) {
+    svgEl("line", { x1: f.m.l, x2: f.m.l + f.iw, y1: f.y(ref), y2: f.y(ref), stroke: "var(--axis)", "stroke-dasharray": "4 4" }, f.svg);
+    if (refLabel) svgEl("text", { x: f.m.l + 4, y: f.y(ref) - 4, "text-anchor": "start" }, f.svg).textContent = refLabel;
+  }
+  for (const q of pts) { q.cx = f.x(q.p.train_episodes); q.cy = f.y(q.v); }
+  const ends = [];
+  for (const sr of series) {
+    const mine = pts.filter((q) => q.sr === sr);
+    if (!mine.length) continue;
+    const d = mine.map((q, k) => `${k ? "L" : "M"}${q.cx},${q.cy}`).join("");
+    svgEl("path", { d, fill: "none", stroke: sr.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": sr.dash ? "5 4" : "none" }, f.svg);
+    ends.push({ sr, q: mine[mine.length - 1] });
+  }
+  for (const q of pts) {
+    const sel = state.algo === q.sr.a.algo && state.idx === q.i && !q.sr.dash;
+    svgEl("circle", { cx: q.cx, cy: q.cy, r: sel ? 6 : 2.5, fill: q.sr.color, stroke: "var(--surface)", "stroke-width": sel ? 2 : 1 }, f.svg);
+  }
+  if (labels) {
+    ends.sort((u, w) => u.q.cy - w.q.cy);
+    let prev = -Infinity;
+    for (const e of ends) {
+      const yy = Math.max(e.q.cy + 4, prev + 13);
+      prev = yy;
+      svgEl("text", { x: e.q.cx + 8, y: yy, class: "dlabel" }, f.svg).textContent = e.sr.name;
+    }
+  }
+  const ring = svgEl("circle", { r: 7, fill: "none", stroke: "var(--ink-2)", "stroke-width": 1.5, visibility: "hidden" }, f.svg);
+  const hit = svgEl("rect", { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih, fill: "transparent", style: "cursor:pointer" }, f.svg);
+  const nearest = (evt) => {
+    const r = f.svg.getBoundingClientRect();
+    const px = ((evt.clientX - r.left) / r.width) * f.W, py = ((evt.clientY - r.top) / r.height) * (f.m.t + f.ih + f.m.b);
+    return pts.reduce((b, q) => (Math.hypot(q.cx - px, q.cy - py) < Math.hypot(b.cx - px, b.cy - py) ? q : b));
+  };
+  hit.addEventListener("mousemove", (evt) => {
+    const q = nearest(evt);
+    ring.setAttribute("cx", q.cx); ring.setAttribute("cy", q.cy); ring.setAttribute("visibility", "visible");
+    let html = `<b>${q.sr.a.label} ・ ${epi(q.p.train_episodes)} エピソード</b>` + tipRow("", "env step", q.p.step.toLocaleString());
+    for (const sr of series.filter((u) => u.a === q.sr.a)) {
+      const v = sr.value(q.p);
+      if (finite(v)) html += tipRow(lineSwatch(sr.color, sr.dash), sr.name, fmtAuto(v));
+    }
+    html += tipRow("", "状態", stageTag(q.p.stage));
+    const r = f.svg.getBoundingClientRect();
+    showTip(el, (q.cx / f.W) * r.width, evt.clientY - r.top, html);
+  });
+  hit.addEventListener("mouseleave", () => { ring.setAttribute("visibility", "hidden"); hideTip(); });
+  hit.addEventListener("click", (evt) => { const q = nearest(evt); selectPoint(q.sr.a.algo, q.i, true); });
+}
+
+function chartBlock(parent, spec) {
+  const wrap = document.createElement("div");
+  const legendItems = spec.series.length > 1
+    ? spec.series.map((sr) => `<span>${lineSwatch(sr.color, sr.dash)}${sr.name}</span>`).join("") : "";
+  wrap.innerHTML = `<h3>${spec.title}</h3>${legendItems ? `<div class="legend">${legendItems}</div>` : ""}`;
+  const el = document.createElement("div");
+  el.className = "chart";
+  wrap.appendChild(el);
+  const note = document.createElement("p");
+  note.className = "note";
+  note.textContent = spec.note;
+  wrap.appendChild(note);
+  parent.appendChild(wrap);
+  multiLine(el, spec.series, { height: 190, ...spec.opts });
+}
+
+function renderReturns() {
+  $("ret-legend").innerHTML = algos.map((a) => `<span>${lineSwatch(a.color)}${a.label}</span>`).join("");
+  multiLine($("ret-chart"), algos.map((a) => ({ a, name: a.label, color: a.color, value: (p) => p.eval_mean })),
+    { height: 280, yMin: RET_MIN, yMax: RET_MAX, ref: ENV.solved, refLabel: `解決ライン ${ENV.solved}`, right: 72 });
+  $("ret-note").textContent = `貪欲方策で評価したエピソード報酬の平均（seed 平均）。破線は ${ENV.label} の解決ライン ${ENV.solved}。点をクリックすると下に動画を表示します。`;
+}
+
+// ---- 2b. per-algorithm metrics + shared behavior metrics ---------------
+const LOSS_NOTES = {
+  dqn: "Q 値と TD ターゲットの誤差（Huber）。",
+  qrdqn: "Q 値の分布（分位点）と TD ターゲットの誤差（分位点 Huber）。",
+  ppo: "方策・価値・エントロピー項の合計。",
+};
+
+function algoSpecs(a) {
+  const xMax = algoXMax(a);
+  const specs = [{
+    title: "報酬",
+    note: "実線は評価（貪欲方策）、破線は学習中（探索込み、直近 20 エピソード平均）。",
+    opts: { yMin: RET_MIN, yMax: RET_MAX, ref: ENV.solved, labels: false },
+    series: [
+      { a, name: "評価", color: a.color, value: (p) => p.eval_mean },
+      { a, name: "学習中", color: a.color, dash: true, value: (p) => p.train_return },
+    ],
+  }];
+  if (has(a, "loss")) {
+    specs.push({ title: "損失", note: `${LOSS_NOTES[a.algo] || ""}直近の更新時点の値。`, opts: { labels: false },
+      series: [{ a, name: "loss", color: a.color, value: (p) => p.loss }] });
+  } else if (has(a, "value_loss")) {
+    specs.push({ title: "価値関数の損失", note: "価値関数の予測とリターンの誤差（MSE）。直近の更新時点の値。", opts: { labels: false },
+      series: [{ a, name: "value loss", color: a.color, value: (p) => p.value_loss }] });
+  }
+  if (has(a, "epsilon")) {
+    specs.push({ title: "探索率 ε", note: "学習中にランダム行動を選ぶ確率。学習初期に下がり、以降は一定。",
+      opts: { yMin: 0, yMax: 1, labels: false }, series: [{ a, name: "ε", color: a.color, value: (p) => p.epsilon }] });
+  } else if (has(a, "entropy_loss")) {
+    specs.push({ title: "方策エントロピー", note: "行動のばらつき。下がるほど行動が決定的になる。",
+      opts: { yMin: 0, labels: false },
+      series: [{ a, name: "entropy", color: a.color, value: (p) => (finite(p.entropy_loss) ? -p.entropy_loss : null) }] });
+  } else if (has(a, "kl")) {
+    specs.push({ title: "更新前後の方策の差（KL）", note: "1 回の更新で方策がどれだけ変わったか。TRPO はこれを 0.01 以内に制約する。",
+      opts: { yMin: 0, labels: false }, series: [{ a, name: "KL", color: a.color, value: (p) => p.kl }] });
+  }
+  for (const sp of specs) sp.opts = { ...sp.opts, xMax };
+  return specs;
+}
+
+function renderMetrics() {
+  const box = $("metric-charts");
+  box.innerHTML = "";
+  for (const a of algos) {
+    const group = document.createElement("div");
+    group.className = "metric-group";
+    group.innerHTML = `<h3>${lineSwatch(a.color)}${a.label} <span class="family">${a.family}</span></h3>`;
+    const grid = document.createElement("div");
+    grid.className = "grid3";
+    group.appendChild(grid);
+    box.appendChild(group);
+    for (const spec of algoSpecs(a)) chartBlock(grid, spec);
+  }
+  const group = document.createElement("div");
+  group.className = "metric-group";
+  group.innerHTML = "<h3>全手法の比較（評価時の挙動）</h3>";
+  const grid = document.createElement("div");
+  grid.className = "grid3";
+  group.appendChild(grid);
+  box.appendChild(group);
+  for (const m of ENV.metrics) {
+    chartBlock(grid, {
+      title: m.label, note: m.note,
+      opts: { yMin: m.y_min ?? undefined, yMax: m.y_max ?? undefined, ref: m.ref, right: 64 },
+      series: algos.map((a) => ({ a, name: a.label, color: a.color, value: (p) => p[m.key] })),
+    });
+  }
+}
+
+// ---- 2c. value-function prediction ------------------------------------
+function renderValues() {
+  const box = $("value-charts");
+  box.innerHTML = "";
+  const grid = document.createElement("div");
+  grid.className = "grid3";
+  box.appendChild(grid);
+  for (const a of algos) {
+    if (!has(a, "v0_pred")) continue;
+    const last = a.points[a.points.length - 1];
+    chartBlock(grid, {
+      title: a.label,
+      note: `γ=${a.gamma}。最終時点の予測誤差（平均）は ${fmt(last.value_mae)}。`,
+      opts: { labels: false, xMax: algoXMax(a), yMin: undefined },
+      series: [
+        { a, name: "予測 V(s₀)", color: a.color, value: (p) => p.v0_pred },
+        { a, name: "実際 G₀", color: a.color, dash: true, value: (p) => p.g0 },
+        { a, name: "予測誤差（平均）", color: "var(--muted)", value: (p) => p.value_mae },
+      ],
+    });
+  }
+  if (!grid.children.length) box.innerHTML = `<div class="novideo">価値関数の記録がありません（再学習が必要）</div>`;
+}
+
+function renderTrace(a, p) {
+  const el = $("trace-chart"), tr = p.trace;
+  if (!tr) { el.innerHTML = `<div class="novideo">この時点の価値予測の記録はありません</div>`; $("trace-legend").innerHTML = ""; $("trace-note").textContent = ""; return; }
+  const V = tr.values, G = tr.targets, T = V.length;
+  $("trace-legend").innerHTML = `<span>${lineSwatch(a.color)}予測 V(sₜ)</span><span>${lineSwatch(a.color, true)}実際の割引リターン Gₜ</span>`;
+  const all = V.concat(G);
+  const lo = Math.min(0, ...all), hiRaw = Math.max(0, ...all);
+  const f = frame(el, { height: 190, yMin: lo, yMax: hiRaw + (hiRaw - lo) * 0.08 || 1, xMax: T, xLabel: "ステップ" });
+  const path = (arr, dash) => svgEl("path", {
+    d: arr.map((v, t) => `${t ? "L" : "M"}${f.x(t)},${f.y(v)}`).join(""), fill: "none", stroke: a.color,
+    "stroke-width": 2, "stroke-linejoin": "round", "stroke-dasharray": dash ? "5 4" : "none" }, f.svg);
+  path(G, true); path(V, false);
+  const cross = svgEl("line", { y1: f.m.t, y2: f.m.t + f.ih, stroke: "var(--muted)", "stroke-width": 1, visibility: "hidden" }, f.svg);
+  const hit = svgEl("rect", { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih, fill: "transparent" }, f.svg);
+  hit.addEventListener("mousemove", (evt) => {
+    const r = f.svg.getBoundingClientRect();
+    const px = ((evt.clientX - r.left) / r.width) * f.W;
+    const t = Math.max(0, Math.min(T - 1, Math.round(((px - f.m.l) / f.iw) * T)));
+    cross.setAttribute("x1", f.x(t)); cross.setAttribute("x2", f.x(t)); cross.setAttribute("visibility", "visible");
+    showTip(el, (f.x(t) / f.W) * r.width, evt.clientY - r.top, `<b>ステップ ${t + 1} / ${T}</b>` +
+      tipRow("", "予測 V(sₜ)", fmt(V[t])) + tipRow("", "実際 Gₜ", fmt(G[t])) + tipRow("", "差", fmt(V[t] - G[t])));
+  });
+  hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+  const o = OUTCOMES.find((q) => q.key === tr.outcome);
+  $("trace-note").textContent = `このエピソードは「${o ? o.label : tr.outcome}」で終了。実線が破線に沿っていれば、エージェントは自分の将来の報酬を正しく見積もれている。`;
+}
+
+// ---- 3. outcome shares (stacked area per algorithm) ---------------------
+function renderOutcomes() {
+  $("oc-legend").innerHTML = OUTCOMES.map((o) => `<span><span class="sw" style="background:${o.color}"></span>${o.label}</span>`).join("");
+  const box = $("oc-charts");
+  box.innerHTML = "";
+  for (const a of algos) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<h3>${a.label}</h3>`;
+    const el = document.createElement("div");
+    el.className = "chart";
+    wrap.appendChild(el);
+    box.appendChild(wrap);
+    const f = frame(el, { height: 200, yMax: 1, xMax: algoXMax(a), yFmt: pct });
+    let lower = a.points.map(() => 0);
+    for (const o of OUTCOMES) {
+      const upper = a.points.map((p, i) => lower[i] + p[`${o.key}_rate`]);
+      const top = a.points.map((p, i) => `${f.x(p.train_episodes)},${f.y(upper[i])}`);
+      const bot = a.points.map((p, i) => `${f.x(p.train_episodes)},${f.y(lower[i])}`).reverse();
+      svgEl("polygon", { points: [...top, ...bot].join(" "), fill: o.color, stroke: "var(--surface)", "stroke-width": 1, "stroke-linejoin": "round" }, f.svg);
+      lower = upper;
+    }
+    const cross = svgEl("line", { y1: f.m.t, y2: f.m.t + f.ih, stroke: "var(--ink)", "stroke-width": 1, visibility: "hidden" }, f.svg);
+    const hit = svgEl("rect", { x: f.m.l, y: f.m.t, width: f.iw, height: f.ih, fill: "transparent", style: "cursor:pointer" }, f.svg);
+    const nearest = (evt) => {
+      const r = f.svg.getBoundingClientRect();
+      const px = ((evt.clientX - r.left) / r.width) * f.W;
+      return a.points.reduce((b, p, i) => (Math.abs(f.x(p.train_episodes) - px) < Math.abs(f.x(a.points[b].train_episodes) - px) ? i : b), 0);
+    };
+    hit.addEventListener("mousemove", (evt) => {
+      const i = nearest(evt), p = a.points[i], cx = f.x(p.train_episodes);
+      cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("visibility", "visible");
+      let html = `<b>${a.label} ・ ${epi(p.train_episodes)} エピソード</b>`;
+      for (const o of OUTCOMES) html += tipRow(`<span class="sw" style="background:${o.color}"></span>`, o.label, pct(p[`${o.key}_rate`]));
+      const r = f.svg.getBoundingClientRect();
+      showTip(el, (cx / f.W) * r.width, evt.clientY - r.top, html);
+    });
+    hit.addEventListener("mouseleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
+    hit.addEventListener("click", (evt) => selectPoint(a.algo, nearest(evt), true));
+  }
+}
+
+// ---- 4. detail ----------------------------------------------------------
+function currentAlgo() { return algos.find((a) => a.algo === state.algo); }
+
+function renderTabs() {
+  $("tabs").innerHTML = algos.map((a) =>
+    `<button data-algo="${a.algo}" aria-pressed="${a.algo === state.algo}">${a.label}</button>`).join("");
+  $("tabs").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+    const a = algos.find((q) => q.algo === b.dataset.algo);
+    selectPoint(a.algo, a.points.length - 1, false);
+  }));
+}
+
+function renderDetail() {
+  const a = currentAlgo();
+  const p = a.points[state.idx];
+  $("detail-title").innerHTML = `${a.label} ・ ${epi(p.train_episodes)} エピソード学習後（env step ${p.step.toLocaleString()}） ${stageTag(p.stage)}`;
+  $("video-box").innerHTML = p.video
+    ? `<video src="${p.video}" controls autoplay muted playsinline></video><p class="note">この時点の方策で評価 seed ${DATA.eval_seed_base} を 1 エピソード再生</p>`
+    : `<div class="novideo">この評価時点の動画はありません</div>`;
+  $("detail-kv").innerHTML = [
+    ["平均報酬", fmt(p.eval_mean)],
+    ["最小〜最大", `${fmt(p.eval_min, 0)}<small>〜${fmt(p.eval_max, 0)}</small>`],
+    ["平均ステップ数", fmt(p.steps_mean, 0)],
+    ...OUTCOMES.map((o) => [o.short, pct(p[`${o.key}_rate`])]),
+    ["学習中の報酬", fmt(p.train_return)],
+    ["予測誤差（平均）", fmt(p.value_mae)],
+  ].map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
+  renderTrace(a, p);
+  const head = `<thead><tr><th>学習エピソード</th><th>env step</th><th>平均報酬</th><th>学習中報酬</th><th>平均ステップ</th>${OUTCOMES.map((o) => `<th>${o.short}</th>`).join("")}<th>状態</th><th>動画</th></tr></thead>`;
+  const body = a.points.map((q, i) => `<tr data-i="${i}" class="${i === state.idx ? "sel" : ""}">
+    <td>${epi(q.train_episodes)}</td><td>${q.step.toLocaleString()}</td><td>${fmt(q.eval_mean)}</td><td>${fmt(q.train_return)}</td>
+    <td>${fmt(q.steps_mean, 0)}</td>${OUTCOMES.map((o) => `<td>${pct(q[`${o.key}_rate`])}</td>`).join("")}
+    <td>${stageTag(q.stage)}</td><td>${q.video ? "▶" : "–"}</td></tr>`).join("");
+  $("points").innerHTML = head + `<tbody>${body}</tbody>`;
+  $("points").querySelectorAll("tbody tr").forEach((tr) =>
+    tr.addEventListener("click", () => selectPoint(a.algo, Number(tr.dataset.i), false)));
+}
+
+function selectPoint(algo, idx, scroll) {
+  state.algo = algo;
+  state.idx = idx;
+  renderTabs(); renderDetail(); renderReturns(); renderMetrics(); renderValues();
+  if (scroll) $("detail-title").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ---- header ---------------------------------------------------------------
+document.title = `${ENV.label} Learning Report`;
+$("title").textContent = `${ENV.label} 学習レポート`;
+$("subtitle").textContent = `${ENV.gym_id} ・ Stable-Baselines3 / sb3-contrib ・ 評価は固定 seed ${DATA.eval_seed_base}〜 の貪欲方策 ・ 生成 ${DATA.generated_at}`;
+$("taskbox").innerHTML = `<div><b>課題</b>${ENV.task}</div><div><b>報酬</b>${ENV.reward}</div>`;
+$("envnav").innerHTML = DATA.nav.map((n) => n.key === ENV.key
+  ? `<span aria-current="page">${n.label}</span>` : `<a href="${n.href}">${n.label}</a>`).join("");
+
+function renderAll() {
+  renderStages(); renderOutcomes();
+  if (state.algo) { renderTabs(); renderDetail(); }
+  renderReturns(); renderMetrics(); renderValues();
+}
+if (algos.length) state.idx = algos[0].points.length - 1;
+renderAll();
+let resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(renderAll, 150); });
+</script>
+</body>
+</html>
