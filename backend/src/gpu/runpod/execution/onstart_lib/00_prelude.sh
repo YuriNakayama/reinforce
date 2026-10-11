@@ -1,7 +1,8 @@
 # RunPod onstart for reinforce GPU training.
 # Placeholders are substituted by gpu.runpod.runpod.instance.render_onstart before upload:
 #   <COMMIT_SHA>, <RUN_ID>, <BRANCH>, <REPO_URL>,
-#   <CASE> (registry key, e.g. ppo_case1_smoke), <CASE_FAMILY> (e.g. ppo),
+#   <CASE> (registry key, e.g. gymnasium_reinforce_case1_smoke),
+#   <CASE_COMPETITION> (e.g. gymnasium), <CASE_FAMILY> (method group, e.g. reinforce),
 #   <CASE_SUBDIR> (e.g. case1), <TRAIN_MODULE> (python -m target),
 #   <CONFIG_ARG> ('' or flags such as '--smoke' / '--config <path>'),
 #   <PREPROCESS_CMD> ('' or 'module.path [--config <path>]'),

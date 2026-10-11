@@ -449,14 +449,13 @@ def _cell_collect_artifacts(ctx: RenderContext, run_dir: str) -> str:
     # The env cell sets REINFORCE_RUN_DIR=run_dir, so train.py writes directly
     # into `run_dir` (= /kaggle/working/runs/<id>). This cell is a
     # belt-and-suspenders fallback that also pulls anything a case wrote under
-    # its config-default tree (data/output/models/<family>/<subdir>/runs/<id>).
-    # case_family/case_subdir are pure lookups over the shared CASE_DEFAULTS
-    # registry. eval/ is copied as a directory (eval/seed<K>.json).
-    from gpu.runpod.config.cases import case_family, case_subdir  # noqa: PLC0415
+    # its config-default tree
+    # (data/output/models/<competition>/<family>/<subdir>/runs/<id>).
+    # case_dir is a pure lookup over the shared CASE_DEFAULTS registry.
+    # eval/ is copied as a directory (eval/seed<K>.json).
+    from gpu.runpod.config.cases import case_dir  # noqa: PLC0415
 
-    family = case_family(ctx.case)
-    subdir = case_subdir(ctx.case)
-    src = f"/tmp/reinforce-repo/data/output/models/{family}/{subdir}/runs/{ctx.run_id}/"
+    src = f"/tmp/reinforce-repo/data/output/models/{case_dir(ctx.case)}/runs/{ctx.run_id}/"
     return (
         "# cell E: collect artifacts into run_dir\n"
         "import os, shutil, glob\n"

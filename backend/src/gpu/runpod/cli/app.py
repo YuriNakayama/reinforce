@@ -42,6 +42,9 @@ from gpu.runpod.config.cases import (
     find_best_weights,
 )
 from gpu.runpod.config.cases import (
+    case_competition as _case_competition,
+)
+from gpu.runpod.config.cases import (
     case_defaults as _case_defaults,
 )
 from gpu.runpod.config.cases import (
@@ -492,6 +495,7 @@ def train(
         branch=branch,
         repo_url=repo_url,
         case=case,
+        case_competition=_case_competition(case),
         case_family=_case_family(case),
         case_subdir=_case_subdir(case),
         train_module="" if preprocess_only else defaults["train_module"],
@@ -503,7 +507,7 @@ def train(
     )
     # snapshot は JSON 文字列 (引用符を含む) なので、RunPod の GraphQL env エンコード
     # (`f'value: "{v}"'`) で壊れる。base64 化して安全な ASCII のみにする。
-    # train.py 側 (`pipeline/<family>/case<N>/train.py`) は env から
+    # train.py 側 (`pipeline/<competition>/<family>/case<N>/train.py`) は env から
     # JSON 文字列を期待するので、onstart で base64 -d して再注入する。
     snapshot_json = json.dumps(chosen.to_snapshot())
     snapshot_b64 = base64.b64encode(snapshot_json.encode("utf-8")).decode("ascii")
@@ -519,9 +523,11 @@ def train(
         "REINFORCE_GIT_SHA": commit_sha,
         "REINFORCE_GIT_BRANCH": branch,
         "REINFORCE_CASE": case,
-        # case_family / case_subdir を onstart shell に渡す。registry key
-        # `<family>_case<N>[_variant]` から family / subdir を解決し、variant も
-        # 同じ data/output/models/<family>/<caseN>/runs/ に persist / DVC push する。
+        # case_competition / case_family / case_subdir を onstart shell に渡す。
+        # registry key `<competition>_<family>_case<N>[_variant]` から解決し、
+        # variant も同じ data/output/models/<competition>/<family>/<caseN>/runs/
+        # に persist / DVC push する。
+        "REINFORCE_CASE_COMPETITION": _case_competition(case),
         "REINFORCE_CASE_FAMILY": _case_family(case),
         "REINFORCE_CASE_SUBDIR": _case_subdir(case),
         "REINFORCE_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
@@ -799,6 +805,7 @@ def dev_cmd(
         branch=branch,
         repo_url=repo_url,
         case=case,
+        case_competition=_case_competition(case),
         case_family=_case_family(case),
         case_subdir=_case_subdir(case),
         train_module=defaults["train_module"],
@@ -1534,9 +1541,9 @@ def watch_cmd(
 # `dev/runpod logs --source onstart` (S3 fallback) を使う。
 TAIL_SOURCES: dict[str, str] = {
     "onstart": "tail -F /var/log/onstart.log",
-    "train": "tail -F data/output/models/{family}/{case}/runs/{run_id}/train.log",
-    "gpu": "tail -F data/output/models/{family}/{case}/runs/{run_id}/gpu.log",
-    "system": "tail -F data/output/models/{family}/{case}/runs/{run_id}/system.log",
+    "train": "tail -F data/output/models/{competition}/{family}/{case}/runs/{run_id}/train.log",
+    "gpu": "tail -F data/output/models/{competition}/{family}/{case}/runs/{run_id}/gpu.log",
+    "system": "tail -F data/output/models/{competition}/{family}/{case}/runs/{run_id}/system.log",
 }
 
 
@@ -1591,7 +1598,10 @@ def tail_cmd(
         raise typer.Exit(code=1) from exc
 
     remote_cmd = TAIL_SOURCES[source].format(
-        family=_case_family(case), case=_case_subdir(case), run_id=run_id
+        competition=_case_competition(case),
+        family=_case_family(case),
+        case=_case_subdir(case),
+        run_id=run_id,
     )
     if not follow:
         # `tail -F` を `tail -n 200` に置き換える

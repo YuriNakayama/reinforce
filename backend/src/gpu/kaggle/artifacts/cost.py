@@ -111,7 +111,7 @@ def _MONTH_OK(month: str) -> bool:
 
 
 def _case_from_path(run_json: Path) -> str:
-    """``data/output/models/<family>/<case>/runs/<run_id>/run.json`` から
+    """``data/output/models/<competition>/<family>/<case>/runs/<run_id>/run.json`` から
     case を抽出する helper。"""
     parts = run_json.parts
     if "runs" in parts:

@@ -22,7 +22,7 @@ from typing import Any
 # 置換可能な値の許容文字種。shell injection を防ぐため厳しめに固定。
 _VALID_VALUE = re.compile(r"^[A-Za-z0-9._\-/:]+$")
 # CONFIG_ARG は空文字、または `--flag` / `--flag <value>` の並び
-# (例: `--smoke`, `--config pipeline/ppo/case2/config.yaml`) のみ許可。
+# (例: `--smoke`, `--config pipeline/gymnasium/reinforce/case2/config.yaml`) のみ許可。
 _FLAG = r"--[a-z][a-z0-9-]*( [A-Za-z0-9._\-/]+)?"
 _VALID_CONFIG_ARG = re.compile(rf"^(|{_FLAG}( {_FLAG})*)$")
 # UV_GROUPS は空文字または space 区切りの group 名 (例: "nn", "nn cuda")。
@@ -37,11 +37,13 @@ _TEMPLATE_PLACEHOLDERS = (
     "<BRANCH>",
     "<REPO_URL>",
     "<CASE>",
-    # `<CASE>` is the registry key (e.g. "ppo_case1_smoke"). `<CASE_FAMILY>`
-    # is the top-level family directory ("ppo" / "dqn" / ...) and
-    # `<CASE_SUBDIR>` is the on-disk case dir ("case1", ...). Onstart shell
-    # scripts persist / DVC-pull / push under
-    # `data/output/models/<CASE_FAMILY>/<CASE_SUBDIR>/runs/<RUN_ID>`.
+    # `<CASE>` is the registry key (e.g. "gymnasium_reinforce_case1_smoke").
+    # `<CASE_COMPETITION>` ("gymnasium" / "orbit_wars" / ...) and
+    # `<CASE_FAMILY>` (method group: "reinforce" / "rulebase" / ...) are single
+    # path components; `<CASE_SUBDIR>` is the on-disk case dir ("case1", ...).
+    # Onstart shell scripts persist / DVC-pull / push under
+    # `data/output/models/<CASE_COMPETITION>/<CASE_FAMILY>/<CASE_SUBDIR>/runs/<RUN_ID>`.
+    "<CASE_COMPETITION>",
     "<CASE_FAMILY>",
     "<CASE_SUBDIR>",
     "<TRAIN_MODULE>",
@@ -102,6 +104,19 @@ def _validate(name: str, value: str) -> None:
         )
 
 
+# competition / family are single path components joined into
+# data/output/models/<competition>/<family>/ and /persist dir names.
+_VALID_COMPONENT = re.compile(r"^[a-z0-9][a-z0-9_]*$")
+
+
+def _validate_component(name: str, value: str) -> None:
+    if not _VALID_COMPONENT.match(value):
+        raise TemplateError(
+            f"invalid {name!r}={value!r}; expected one lowercase path component "
+            "([a-z0-9_], no '/')"
+        )
+
+
 def _validate_config_arg(value: str) -> None:
     if not _VALID_CONFIG_ARG.match(value):
         raise TemplateError(
@@ -150,6 +165,7 @@ def render_onstart(
     branch: str,
     repo_url: str,
     case: str,
+    case_competition: str,
     case_family: str,
     case_subdir: str,
     train_module: str,
@@ -175,7 +191,8 @@ def render_onstart(
     _validate("branch", branch)
     _validate("repo_url", repo_url)
     _validate("case", case)
-    _validate("case_family", case_family)
+    _validate_component("case_competition", case_competition)
+    _validate_component("case_family", case_family)
     _validate("case_subdir", case_subdir)
     # train_module は preprocess-only 経路では空文字。値があれば形式チェック。
     if train_module and not _VALID_VALUE.match(train_module):
@@ -204,6 +221,7 @@ def render_onstart(
         "<BRANCH>": branch,
         "<REPO_URL>": repo_url,
         "<CASE>": case,
+        "<CASE_COMPETITION>": case_competition,
         "<CASE_FAMILY>": case_family,
         "<CASE_SUBDIR>": case_subdir,
         "<TRAIN_MODULE>": train_module,

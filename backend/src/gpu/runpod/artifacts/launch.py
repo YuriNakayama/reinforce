@@ -69,8 +69,8 @@ def read_launch_json(run_dir: Path) -> dict[str, Any]:
 def find_run_dir(repo_root: Path, run_id: str, case: str) -> Path:
     """case ディレクトリ配下の run_dir パスを返す。存在チェックは呼び出し側。
 
-    `runs_root_for(case)` を介して family (ppo / dqn / ...) を
-    解決する。reinforce_case1 のような新 family のキーも追加すれば自動的に
-    `data/output/models/<family>/<subdir>/runs/<run_id>` に解決される。
+    `runs_root_for(case)` を介して competition / family を解決する。
+    registry に `<competition>_<family>_case<N>` のキーを追加すれば自動的に
+    `data/output/models/<competition>/<family>/<subdir>/runs/<run_id>` に解決される。
     """
     return repo_root / runs_root_for(case) / run_id
