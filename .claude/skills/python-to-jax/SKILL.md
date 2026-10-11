@@ -9,7 +9,7 @@ description: >-
   WHENEVER the user asks to "convert to JAX", "JAX 化", "jax に書き換え",
   "port this env/policy to jax", "make this jittable / vmappable", "GPU 化したい",
   "rewrite the rollout in JAX", or names a file/directory (e.g. `env.py`,
-  `pipeline/ppo/case2/`) and asks to translate its Python/NumPy/Torch logic
+  `pipeline/gymnasium/reinforce/case2/`) and asks to translate its Python/NumPy/Torch logic
   into JAX. Trigger even when the user only gives a path or a vague "this" —
   the skill resolves the target and proceeds TDD-style. Do NOT use for writing
   brand-new JAX code with no Python source, for plain JAX bug-fixes, or for
@@ -23,9 +23,9 @@ on GPU, while staying numerically faithful to the original. Every port is
 anchored by a **parity test** that compares the JAX output to the Python
 original. That test is the contract — write it first, port until it passes.
 
-The in-repo reference implementation is `backend/src/simulate/jaxenv/`
-(`state.py` pytree of `(B, …)` arrays, `env.py` masked-update `step`,
-`town.py` explicit PRNG threading, `benchmark.py` throughput sweep — see its
+An in-repo reference implementation is `backend/simulate/orbit_wars/jax/`
+(fixed-size array pytree, masked-update pure `step`, `lax.scan` for order-
+dependent logic, parity against the Python reference — see
 `README.md`). Mirror its structure for new environments.
 
 ## First, check the port can actually pay off (throughput, not latency)
@@ -67,7 +67,7 @@ The parity test catches it in seconds on CPU.
    public contract: names, argument shapes, return shapes, dtypes.
 2. **Find a structural reference.** Look for an existing `*_jax.py` sibling or
    a `test_*_parity.py` under `backend/tests/`, and read
-   `backend/src/simulate/jaxenv/` for env-level structure.
+   `backend/simulate/orbit_wars/jax/` for env-level structure.
 3. **Write the parity test FIRST (RED).** A pytest that runs the Python
    original and the (not-yet-existing) JAX version on identical inputs and
    asserts they match within tolerance. See `## Parity test`.
@@ -95,8 +95,9 @@ uv run --directory backend pytest tests/unit/<path>/test_<name>_jax_parity.py -x
   suffix (`ActorCritic` → `ActorCriticJax`, `compute_gae` → `compute_gae_jax`).
 - **Directory / "一式"** → port file-by-file in dependency order (constants →
   state → step → reset → rollout → loss → update). For environments shared by
-  several cases, place the port under `backend/src/simulate/jaxenv/<name>/`
-  following the existing `state.py` / `env.py` split. Green one module's parity
+  several cases, place the port under `backend/simulate/<competition>/jax/`
+  (see `.claude/rules/backend/simulate.md`) following the
+  structure of an existing port such as `simulate/orbit_wars/jax/`. Green one module's parity
   test before moving up the chain.
 
 ### Scope by the hot path, not by file size
@@ -156,12 +157,12 @@ closeness:
   so both sides consume the same numbers.
 
 ```python
-# backend/tests/unit/pipeline/ppo/case2/test_gae_jax_parity.py
+# backend/tests/unit/pipeline/gymnasium/reinforce/case2/test_gae_jax_parity.py
 import jax.numpy as jnp
 import numpy as np
 
-from pipeline.ppo.case2.gae import compute_gae
-from pipeline.ppo.case2.gae_jax import compute_gae_jax
+from pipeline.gymnasium.reinforce.case2.gae import compute_gae
+from pipeline.gymnasium.reinforce.case2.gae_jax import compute_gae_jax
 
 
 def test_gae_parity() -> None:
@@ -184,8 +185,9 @@ mismatch means the architecture diverged.
 ## Conventions
 
 - JAX file beside its source; parity test under `backend/tests/unit/`
-  mirroring the source path (`pipeline/ppo/case2/env_jax.py` →
-  `tests/unit/pipeline/ppo/case2/test_env_jax_parity.py`).
+  mirroring the source path (`pipeline/gymnasium/reinforce/case2/env_jax.py` →
+  `tests/unit/pipeline/gymnasium/reinforce/case2/test_env_jax_parity.py`;
+  `simulate/<competition>/jax/` → `tests/unit/simulate/<competition>/`).
 - Top-of-file docstring states **which Python file it mirrors** and any
   intentional deviations.
 - Python 3.13 types, annotate arrays as `jax.Array`, avoid `Any` / `cast` /

@@ -40,8 +40,7 @@ time later calls.
 returns immediately and the compute happens later. If you stop the clock before
 forcing completion you measure dispatch, not the kernel. Force completion with
 `.block_until_ready()` (one output) or `jax.block_until_ready(pytree)` inside
-the timed region. Use `time.perf_counter()` (as
-`backend/src/simulate/jaxenv/benchmark.py` does).
+the timed region. Use `time.perf_counter()`.
 
 ```python
 import time, jax
@@ -129,12 +128,11 @@ parity.
 
 ## 4. Where to put the benchmark
 
-- **Environment throughput** → extend or mirror
-  `backend/src/simulate/jaxenv/benchmark.py` (warm-up excluded, `B × steps /
-  wall`, batch sweep, JSON output under `data/output/benchmark/`). Run it with
-  `uv run --directory backend python -m simulate.jaxenv.benchmark`.
+- **Environment throughput** → a benchmark next to the simulator under
+  `backend/simulate/<competition>/` (warm-up excluded, `B × steps / wall`,
+  batch sweep, JSON output under `data/output/benchmark/<competition>/`).
 - **Case-specific benchmarks** (rollout, update step) → a `bench.py` inside the
-  case directory (`backend/pipeline/<family>/case<N>/bench.py`) that writes its
+  case directory (`backend/pipeline/<competition>/<family>/case<N>/bench.py`) that writes its
   JSON into the run directory, so the RunPod onstart uploads it with the other
   run artifacts.
 

@@ -7,7 +7,7 @@ model: opus
 
 # Python Code Reviewer
 
-You are an expert Python code reviewer. Your reviews enforce idiomatic Python, security best practices, reproducible RL experiments, and maintainable code. Conventions live in `.claude/rules/python.md` and `.claude/rules/backend/pipeline.md`.
+You are an expert Python code reviewer. Your reviews enforce idiomatic Python, security best practices, reproducible RL experiments, and maintainable code. Conventions live in `.claude/rules/python.md`, `.claude/rules/backend/pipeline.md` and `.claude/rules/backend/simulate.md`.
 
 ## Review Categories
 
@@ -35,6 +35,12 @@ You are an expert Python code reviewer. Your reviews enforce idiomatic Python, s
 - Hyper-parameters hardcoded in `.py` instead of `config.yaml`
 
 ### HIGH (Should Fix)
+
+**Architecture (dependency direction):**
+- `backend/pipeline/**` importing anything other than `simulate.*` / `gpu.*` (`backend/src`) / itself
+- `backend/simulate/**` importing `pipeline.*`, `backend/src` packages, or another competition's simulator
+- `backend/src/**` importing `simulate.*` or `pipeline.*`
+- A case importing another case
 
 **Error Handling:**
 - Missing context in re-raised exceptions (`raise ... from e`)
@@ -92,14 +98,14 @@ mypy . --strict
 ruff check .
 
 # Security scanning
-bandit -r src/ pipeline/
+bandit -r src/ simulate/ pipeline/
 pip-audit
 
 # Complexity
-radon cc src/ pipeline/ -a -nc
+radon cc src/ simulate/ pipeline/ -a -nc
 
 # Dead code
-vulture src/ pipeline/
+vulture src/ simulate/ pipeline/
 ```
 
 ## Review Output Format
@@ -113,12 +119,12 @@ vulture src/ pipeline/
 - Recommendation: ✅ APPROVE / ⚠️ APPROVE WITH COMMENTS / ❌ REQUEST CHANGES
 
 ### CRITICAL Issues
-1. **[Security] Unsafe checkpoint load** - `backend/pipeline/ppo/case2/evaluate.py:42`
+1. **[Security] Unsafe checkpoint load** - `backend/pipeline/gymnasium/reinforce/case2/evaluate.py:42`
    - `torch.load(path)` on a file pulled from S3
    - Fix: `torch.load(path, weights_only=True)`
 
 ### HIGH Issues
-1. **[Reproducibility] Unseeded env reset** - `backend/pipeline/ppo/case2/train.py:78`
+1. **[Reproducibility] Unseeded env reset** - `backend/pipeline/gymnasium/reinforce/case2/train.py:78`
    - `env.reset()` without `seed=`
    - Fix: derive per-env seeds from `config.seed`
 

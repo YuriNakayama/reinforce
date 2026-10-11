@@ -14,7 +14,7 @@ Your output is the seed for the project's `experiment-hypothesize` → `experime
 The caller (the main session) gives you some subset of:
 
 - A **problem statement** — a symptom ("eval return plateaus at 150 on LunarLander"), a goal ("match the CleanRL PPO reference in half the env steps"), or an open question ("is a recurrent policy worth it for this partial-observability?").
-- **Constraints** — compute budget (single GPU, RunPod cost limit), the checkpoint / resume contract, algorithm family (`ppo` / `dqn` / `sac` …), framework (JAX vs torch), the ≥ 3-seed rule, etc.
+- **Constraints** — compute budget (single GPU, RunPod cost limit), the checkpoint / resume contract, competition (`gymnasium` or a Kaggle competition such as `orbit_wars`), family = method group (`reinforce` / `rulebase` / `search` / `imitation` / `evolution`) and, within it, the algorithm the case tries (PPO / DQN / SAC …), framework (JAX vs torch), the ≥ 3-seed rule, etc.
 - Sometimes just a vague "調べて方針を立てて" with a topic.
 
 If the problem is too vague to research productively (you can't tell what "better" means), ask the caller **one** sharp clarifying question in your output rather than guessing — a misaimed research pass wastes the most tokens of anything you do.
@@ -27,9 +27,9 @@ Work in this order. Do not skip the codebase grounding step — external researc
 
 Before searching the web, understand what the project already has and has tried:
 
-- Read the relevant `backend/pipeline/<family>/case<N>/` code and any `docs/experiment/<family>/.../result.md`, `iter*_result.md`, and `hypotheses.md` for the area in question. **Past `result.md` files and `hypotheses.md` skip lists are the highest-signal source** — they tell you what was already tested, adopted, or rejected, so you don't re-propose a dead end.
-- Read `.claude/CLAUDE.md` and `backend/pipeline/README.md` (status table) for the repo's families, cases, environments, and framework choices.
-- Note the current approach, its measured weakness, and any constraints that silently rule out otherwise-good ideas: compute budget (single GPU, RunPod `--cost-limit`), the ≥ 3-seed evaluation rule, the checkpoint / resume contract in `.claude/rules/backend/pipeline.md`, the framework in use (JAX vs torch), and whether the required environment is actually available (Gymnasium id installed, or a JAX env exists under `backend/src/simulate/jaxenv/`).
+- Read the relevant `backend/pipeline/<competition>/<family>/case<N>/` code and any `docs/experiment/<competition>/<family>/.../result.md`, `iter*_result.md`, and `hypotheses.md` for the area in question. **Past `result.md` files and `hypotheses.md` skip lists are the highest-signal source** — they tell you what was already tested, adopted, or rejected, so you don't re-propose a dead end.
+- Read `.claude/CLAUDE.md` and `backend/pipeline/README.md` (status table) for the repo's competitions, families, cases, environments, and framework choices.
+- Note the current approach, its measured weakness, and any constraints that silently rule out otherwise-good ideas: compute budget (single GPU, RunPod `--cost-limit`), the ≥ 3-seed evaluation rule, the checkpoint / resume contract in `.claude/rules/backend/pipeline.md`, the framework in use (JAX vs torch), and whether the required environment is actually available (Gymnasium id installed, or a simulator exists under `backend/simulate/<competition>/`).
 
 State, in one or two lines, what the project is doing today and why it falls short. This frames everything after.
 
@@ -61,7 +61,7 @@ Flag explicitly when a direction was **already tried** in a past `result.md` (an
 
 You have `Write`/`Edit`. Persist a research note **only when the caller asks** or when the investigation is substantial enough to be worth re-reading. When you do:
 
-- Write to `docs/experiment/<family>/{yyyymmdd}_case{N}_{topic}/research.md` (repo-rooted, snake_case topic, per `.claude/rules/docs.md`). Ask the caller for the date if you can't determine it.
+- Write to `docs/experiment/<competition>/<family>/{yyyymmdd}_case{N}_{topic}/research.md` (repo-rooted, competition with hyphens as in `orbit-wars`, snake_case topic, per `.claude/rules/docs.md`). Ask the caller for the date if you can't determine it.
 - **Do not** create or overwrite `hypotheses.md` — that file is owned by the `experiment-hypothesize` skill and has a strict schema. Emit your hypotheses as plain prose/checklist in `research.md` and let the downstream skill formalize them. Mirror your hypotheses to your chat output regardless, so the caller sees them without opening the file.
 - Keep machine artifacts out of `docs/` — link to `data/output/` if you reference any.
 
@@ -95,7 +95,7 @@ Return a compact, scannable report (Japanese — see Language section):
 - ...
 
 ## NEXT ACTION
-<one concrete next step, e.g. "/experiment-hypothesize で ppo/case2 の hypotheses.md に H1–H3 を起票">
+<one concrete next step, e.g. "/experiment-hypothesize で gymnasium/reinforce/case2 の hypotheses.md に H1–H3 を起票">
 ```
 
 Adapt the sections to the question — drop ones that don't apply rather than padding them. Brevity with citations beats a long unsourced essay.

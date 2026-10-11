@@ -38,11 +38,11 @@ Run-driven post-mortem. Honors the `hypotheses.md` skip list, selects the analys
 
 ### Phase 1 — Identify the target case and `hypotheses.md`
 
-`AskUserQuestion`, 1 question to confirm the target case (existing cases from `ls backend/pipeline/*/`, e.g. `ppo/case2` / `dqn/case1` / `Other` free-text). Skip when obvious from recent conversation.
+`AskUserQuestion`, 1 question to confirm the target case (existing cases from `ls backend/pipeline/*/*/`, e.g. `gymnasium/reinforce/case2` / `orbit_wars/rulebase/case1` / `Other` free-text). Skip when obvious from recent conversation.
 
 After confirmation:
 
-- Search and read `docs/experiment/<family>/{yyyymmdd}_case{N}_{topic}/hypotheses.md`.
+- Search and read `docs/experiment/<competition>/<family>/{yyyymmdd}_case{N}_{topic}/hypotheses.md`.
 - Cache the skip list / primary metric / default seed count / baseline / Iteration log.
 - If `学習曲線分析は実施しない` is in the skip list, run in **skip mode** (no script conversion; analysis uses `iter*_result.md` only).
 
@@ -69,7 +69,7 @@ If skip mode is on, **skip Phases 2–3** and go to Phase 4 (analyze `iter*_resu
 Otherwise resolve absolute paths:
 
 ```
-data/output/models/<family>/case<N>/runs/<run_id>/
+data/output/models/<competition>/<family>/case<N>/runs/<run_id>/
 ```
 
 - If a run directory is missing locally, fetch it with `dev/runpod pull <run_id>` (read-only for the pod; it only downloads artifacts). If it still is missing, report and continue in skip mode for that run.
@@ -82,8 +82,8 @@ data/output/models/<family>/case<N>/runs/<run_id>/
 python3 .claude/skills/experiment-analysis/scripts/summarize_runs.py \
   --run <ABS_RUN_DIR_A> --label iter3 \
   [--run <ABS_RUN_DIR_B> --label iter4] \
-  [--baseline <ABS_BASELINE_RUN_DIR> --baseline-label ppo_case1] \
-  --out data/output/experiment/{family}/case{N}/analysis/{yyyymmdd_HHMM}/summary.md
+  [--baseline <ABS_BASELINE_RUN_DIR> --baseline-label gymnasium_reinforce_case1] \
+  --out data/output/experiment/{competition}/{family}/case{N}/analysis/{yyyymmdd_HHMM}/summary.md
 ```
 
 stdout is exactly one line (`wrote <path> (N lines)`). **Do not paste `metrics.json` rows or per-step tables into chat.** Output goes under `data/output/experiment/`, never `docs/experiment/`; reference the path from `iterN_analysis.md`.

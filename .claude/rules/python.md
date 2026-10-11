@@ -6,33 +6,43 @@ paths:
 
 # Python Rules
 
-**General Python rules** for editing `.py` / `.ipynb` files in this repository. Auto-loaded across every region that contains Python code (`backend/`, `pipeline/`, tests, notebooks).
+**General Python rules** for editing `.py` / `.ipynb` files in this repository. Auto-loaded across every region that contains Python code (`backend/src/`, `backend/simulate/`, `backend/pipeline/`, tests, notebooks).
 
 For experiment-case directory structure see `.claude/rules/backend/pipeline.md`. For pytest conventions see `.claude/rules/backend/tests.md`.
 
 `pyproject.toml` / `uv.lock` / `.python-version` sit at `backend/` root, and `uv run ...` commands are expected to execute from `backend/`. From the repo root, prefer the `dev/*` wrappers.
 
-## Backend Module Architecture (`backend/src/**`)
+## Backend Module Architecture
 
-`backend/src/` holds the shared libraries. Each subdirectory is exposed as a top-level package via `[tool.hatch.build.targets.wheel] packages`, so imports are bare (`from simulate.jaxenv import ...`, `from gpu.common import ...`):
+`backend/` is split into three source trees with a one-way dependency rule:
+
+| Tree | Holds | May import |
+|---|---|---|
+| `backend/src/` | Competition-agnostic code (GPU providers, submission packaging) | itself only |
+| `backend/simulate/` | Simulators, one package per competition | its own competition package only |
+| `backend/pipeline/` | Experiments: `<competition>/<family>/case<N>/` | `simulate`, `src` (never another case) |
+
+Each `src/` subdirectory, `simulate/` and `pipeline/` are exposed as top-level packages via `[tool.hatch.build.targets.wheel] packages`, so imports are bare (`from gpu.common import ...`, `from simulate.orbit_wars.python import ...`, `python -m pipeline.gymnasium.reinforce.case1.train`):
 
 ```
 backend/src/
-  simulate/        Environment tooling
-    jaxenv/        Batched JAX environments (state / env / benchmark) + a template README
   gpu/             GPU provider CLIs (one subpackage per provider):
     common/        Provider-agnostic credentials + run metadata
     runpod/        RunPod pod control CLI (python -m gpu.runpod)
     vast/          Vast.ai pod control CLI (python -m gpu.vast)
     kaggle/        Kaggle Notebook GPU runner (python -m gpu.kaggle)
-```
+  submit/          Kaggle submission packaging (planned)
 
-`backend/pipeline/` holds the **experiments**:
+backend/simulate/
+  <competition>/   python/ (reference) | kaggle/ (official engine) | jax/ | rust/ (planned)
 
-```
 backend/pipeline/
-  <family>/case<N>/   train.py / evaluate.py / env.py / policy.py / config.yaml
+  <competition>/<family>/case<N>/   train.py / evaluate.py / env.py / policy.py / config.yaml
 ```
+
+- Python package names use underscores (`orbit_wars`); `docs/` and `data/` paths use the Kaggle slug (`orbit-wars`).
+- Layout and parity rules for simulators: `.claude/rules/backend/simulate.md`. Case layout: `.claude/rules/backend/pipeline.md`.
+- Heavy, competition-specific dependencies (e.g. `kaggle-environments`) go in a per-competition dependency group, not the base dependencies. Groups that cannot share one lock (different pins of the same package) are declared in `[tool.uv] conflicts`.
 
 ## Style
 
@@ -45,7 +55,7 @@ backend/pipeline/
 
 ## Logging
 
-- Use the `logging` module, never bare `print`, in `backend/src/**` and in `train.py`.
+- Use the `logging` module, never bare `print`, in `backend/src/**`, `backend/simulate/**` and in `train.py`.
 - Scalars that a human will plot go to `metrics.json` in the run directory, not to the log.
 
 ## Reproducibility (`backend/pipeline/**`)

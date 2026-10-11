@@ -5,7 +5,9 @@ Research repository for **reinforcement learning (RL)**. The goal is to survey a
 Environments come from two sources:
 
 - **Gymnasium** standard tasks (CartPole, LunarLander, MuJoCo, Atari) for algorithm reproduction against published numbers.
-- **Custom JAX environments** under `backend/src/simulate/jaxenv/` for throughput work — `jit` + `vmap` batching so one GPU runs tens of thousands of environments in lockstep. See `docs/develop/reference/simulator/` for the measured speed-ups (and the Metal caveat).
+- **Competition simulators** under `backend/simulate/<competition>/` — e.g. Kaggle Orbit Wars: a Python reference that is bit-identical to the official engine, plus fast ports (JAX `jit` + `vmap`, Rust planned) validated against it. See `docs/develop/reference/simulator/` for the measured JAX speed-ups (and the Metal caveat).
+
+Everything is organised **per competition**: `gymnasium` is used as the competition name for experiments that are not tied to a Kaggle competition.
 
 ## Training Pipeline
 
@@ -34,15 +36,21 @@ Every experiment is one **case** directory that owns its config, environment fac
 
 ```
 backend/                Python implementation (pyproject.toml / uv.lock live here)
-  src/                  Shared dev libs — importable as bare top-level packages
-    simulate/           Environment tooling: jaxenv/ (batched JAX envs + benchmark)
+  src/                  Competition-agnostic code — importable as bare top-level packages
     gpu/common/         Provider-agnostic: credentials, run metadata
     gpu/runpod/         RunPod pod control (python -m gpu.runpod)
     gpu/vast/           Vast.ai pod control (python -m gpu.vast)
     gpu/kaggle/         Kaggle Notebook GPU runner (python -m gpu.kaggle)
-  pipeline/             Experiments: <family>/case<N>/ (family = algorithm family)
-    ppo/case1/          e.g. PPO on CartPole — the smoke-test baseline
-  tests/                Pytest (unit / integration / e2e)
+    submit/             Kaggle submission packaging (planned)
+  simulate/             Simulators, one package per competition
+    <competition>/      e.g. orbit_wars/
+      python/           Reference simulator (bit-identical to the official engine)
+      kaggle/           Official kaggle_environments runner / recorder
+      jax/              JAX port (jit + vmap)
+      rust/             Rust port (planned)
+  pipeline/             Experiments: <competition>/<family>/case<N>/
+    gymnasium/reinforce/case1/  e.g. PPO on CartPole — the smoke-test baseline
+  tests/                Pytest: {unit,integration,e2e}/{src,simulate,pipeline}/...
 infra/                  runtime/ (GPU base image); Terraform planned (S3 DVC remote, OIDC)
 data/                   4 layers (lake / processed / mart / output) — DVC-managed, gitignored
 dev/                    Command wrappers (each cd's to root and runs uv under backend/)
@@ -55,16 +63,21 @@ docs/
 
 `uv run ...` is expected to run under `backend/`. From the repo root, use `dev/*`. See [`.claude/rules/command.md`](rules/command.md) for the full command catalog.
 
+**Dependency direction** (inside `backend/`): `pipeline` may import `simulate` and `src`. `simulate/<competition>` imports only itself (competitions never share simulator code). `src` imports only itself. Cases never import other cases.
+
+**Competition names**: the Kaggle slug with hyphens (`orbit-wars`) in `docs/` and `data/` paths; the same name with underscores (`orbit_wars`) for Python packages under `simulate/` and `pipeline/`.
+
 ## Glossary
 
 | Term | Description |
 |------|-------------|
-| Family | Algorithm family directory under `backend/pipeline/` (`ppo`, `dqn`, `sac`, …) |
+| Competition | Top-level grouping: a Kaggle competition (`orbit_wars` / `orbit-wars`) or `gymnasium` for non-competition work. First directory under `backend/pipeline/`, `backend/simulate/`, `docs/experiment/`, `data/output/` |
+| Family | Method group under `backend/pipeline/<competition>/`: `reinforce` (RL), `rulebase` (hand-written rules), `search` (simulator lookahead), `imitation` (learning from replays), `evolution` (evolutionary search). Specific algorithms (PPO, DQN, …) are not families — a case states which one it tries. Non-training studies use a role name instead (e.g. `simulator`) |
 | Case | One concrete experiment variant within a family. Append-only: `case1`, `case2`, … |
 | Fixed-seed eval | Deterministic evaluation on a frozen seed set, run every N updates; the primary progress metric |
-| Run | One training launch, identified by `run_id` (`YYYYMMDD-HHMMSS`), stored under `data/output/models/<family>/<case>/runs/<run_id>/` |
+| Run | One training launch, identified by `run_id` (`YYYYMMDD-HHMMSS`), stored under `data/output/models/<competition>/<family>/<case>/runs/<run_id>/` |
 | `hypotheses.md` | Per-case hypothesis list driving the `experiment` skill loop (see `.claude/rules/docs.md`) |
-| jaxenv | Batched JAX environment: `(B, …)` state arrays, one `jit`ted step for all `B` envs |
+| Reference simulator | `backend/simulate/<competition>/python/`: the official rules driven by a precomputed scenario instead of a seed; the ground truth every fast port is compared against |
 
 ## What counts as a result
 
@@ -75,7 +88,8 @@ An experiment is reportable when it has **≥ 3 seeds**, a fixed-seed evaluation
 | Rule file | Auto-loaded for | When to read manually |
 |-----------|----------------|----------------------|
 | `.claude/rules/python.md` | `**/*.py`, `**/*.ipynb` | Module architecture, checkpoint / resume contract |
-| `.claude/rules/backend/pipeline.md` | `backend/pipeline/**` | Family / case layout, run directory contract, evaluation discipline |
+| `.claude/rules/backend/pipeline.md` | `backend/pipeline/**` | Competition / family / case layout, run directory contract, evaluation discipline |
+| `.claude/rules/backend/simulate.md` | `backend/simulate/**` | Simulator layout, reference vs ports, parity requirements |
 | `.claude/rules/backend/tests.md` | `backend/tests/**` | unit / integration / e2e classification |
 | `.claude/rules/data.md` | `data/**` | 4-layer structure, DVC conventions |
 | `.claude/rules/infra.md` | `infra/**` | Terraform, OIDC, required env vars |

@@ -2,17 +2,19 @@
 name: experiment-hypothesize
 description: >
   Hypothesis-list builder for reinforce RL experiments under
-  `backend/pipeline/<family>/case<N>/` (family = algorithm family such as
-  `ppo` / `dqn` / `sac`). Runs **once** per family / case to enumerate the
+  `backend/pipeline/<competition>/<family>/case<N>/` (competition = Kaggle
+  competition or `gymnasium`; family = method group: `reinforce` /
+  `rulebase` / `search` / `imitation` / `evolution` — a specific algorithm such as
+  PPO / DQN is a case, not a family). Runs **once** per competition / family / case to enumerate the
   hypotheses worth testing via code investigation + (opt-in) web research +
   a structured hearing, and emits
-  `docs/experiment/{family}/{yyyymmdd}_case{N}_{topic}/hypotheses.md` as a
+  `docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/hypotheses.md` as a
   checklist together with a skip list (`実施しない検証 / 評価`). The downstream
   `experiment` (loop driver) treats this `hypotheses.md` as the single source
   of truth. Read-only on code: does NOT implement, NOT push, NOT launch RunPod,
   NOT write `iterN_plan.md`. Use whenever the user types
   `/experiment-hypothesize`, or asks to enumerate / brainstorm / organize
-  hypotheses for a case — phrases like "ppo/case1 の仮説をリストアップして",
+  hypotheses for a case — phrases like "gymnasium/reinforce/case1 の仮説をリストアップして",
   "GAE や entropy 周りで試すべき仮説を網羅したい", "新しいアルゴリズムの case の
   調査方針を整理したい", "hypotheses.md を作りたい", "サンプル効率を上げる打ち手を
   並べて" all count. Don't trigger this skill for single-iteration planning of
@@ -23,7 +25,7 @@ description: >
 
 # Experiment Hypothesize Skill (reinforce)
 
-Per-case hypothesis-list builder, run **once** per family / case. The single deliverable is `hypotheses.md`. All downstream skills (`experiment-plan` / `experiment-execution` / `experiment-analysis` / `experiment`) consume this file as input.
+Per-case hypothesis-list builder, run **once** per competition / family / case. The single deliverable is `hypotheses.md`. All downstream skills (`experiment-plan` / `experiment-execution` / `experiment-analysis` / `experiment`) consume this file as input.
 
 ## When this skill is in charge
 
@@ -55,13 +57,13 @@ If `hypotheses.md` already exists for the target case, ask whether to **rebuild 
 
 | Q | options |
 |---|---|
-| 対象 case | existing cases found by `ls backend/pipeline/*/` (e.g. `ppo/case1`, `dqn/case1`) / `新規 case を切る` / `新規 family を切る` / `Other` (free-text `family/caseN/topic`) |
+| 対象 case | existing cases found by `ls backend/pipeline/*/*/` (e.g. `gymnasium/reinforce/case1`, `orbit_wars/reinforce/case1`) / `新規 case を切る` / `新規 family を切る` (method group: `reinforce` / `rulebase` / `search` / `imitation` / `evolution`) / `Other` (free-text `competition/family/caseN/topic`) |
 
 Description on the first question: `各質問で「Other」を選ぶと自由記述も可能です。`
 
-For a new case, propose the next free number from `ls backend/pipeline/<family>/`. Resolve `{topic}` (snake_case 1–3 words) in the same question (Other recommended).
+A new **family** is only for a new method group (`reinforce` / `rulebase` / `search` / `imitation` / `evolution`); a new algorithm within reinforcement learning (PPO → DQN → SAC) is a new **case** under `reinforce`. For a new case or family, also pin the competition (Kaggle competition Python name such as `orbit_wars`; default `gymnasium` when the work is not tied to a competition). Propose the next free number from `ls backend/pipeline/<competition>/<family>/`. Resolve `{topic}` (snake_case 1–3 words) in the same question (Other recommended).
 
-If a `hypotheses.md` already exists at `docs/experiment/<family>/{yyyymmdd}_case{N}_{topic}/hypotheses.md`, follow up with one more `AskUserQuestion`: `再構築` (back up existing and reset) / `追記` (append new hypotheses only) / `読み直すだけ` (display current contents and exit).
+If a `hypotheses.md` already exists at `docs/experiment/<competition>/<family>/{yyyymmdd}_case{N}_{topic}/hypotheses.md`, follow up with one more `AskUserQuestion`: `再構築` (back up existing and reset) / `追記` (append new hypotheses only) / `読み直すだけ` (display current contents and exit).
 
 ### Phase 1 — Code investigation (read-only)
 
@@ -69,14 +71,14 @@ Read the relevant code so the upcoming hearing is concrete. No user interaction.
 
 Mandatory reads (skip those that don't apply):
 
-- `ls backend/pipeline/<family>/` — confirm existing case numbers and the next free slot.
-- For an existing case: `backend/pipeline/<family>/case<N>/` — `README.md`, `config.yaml` (env id, seed list, hyper-parameters, total steps), `train.py` (update rule), `policy.py` (network), `env.py` (env factory, wrappers, whether it is a batched JAX env).
-- `ls docs/experiment/<family>/` — surface prior experiment directories. Read 1–2 recent `result.md` / `iter*_result.md` files to capture what has already been tried + adopted / rejected.
-- `ls data/output/models/<family>/case<N>/runs/` (if present) — the latest run's `metrics.json` tail tells you where the current baseline plateaus.
+- `ls backend/pipeline/<competition>/<family>/` — confirm existing case numbers and the next free slot.
+- For an existing case: `backend/pipeline/<competition>/<family>/case<N>/` — `README.md`, `config.yaml` (env id, seed list, hyper-parameters, total steps), `train.py` (update rule), `policy.py` (network), `env.py` (env factory, wrappers, whether it is a batched JAX env or a simulator from `backend/simulate/<competition>/`).
+- `ls docs/experiment/<competition>/<family>/` — surface prior experiment directories. Read 1–2 recent `result.md` / `iter*_result.md` files to capture what has already been tried + adopted / rejected.
+- `ls data/output/models/<competition>/<family>/case<N>/runs/` (if present) — the latest run's `metrics.json` tail tells you where the current baseline plateaus.
 
 Surface a 3–5 line orientation report to the user (in Japanese):
 
-> `pipeline/<family>/case<N>/` の現状: env={env id}、{algorithm + 主要ハイパラ}、baseline eval return ≈ X (n seeds)。過去 iter で採用済み: A、却下済み: B。次の調査余地: C / D。
+> `pipeline/<competition>/<family>/case<N>/` の現状: env={env id}、{algorithm + 主要ハイパラ}、baseline eval return ≈ X (n seeds)。過去 iter で採用済み: A、却下済み: B。次の調査余地: C / D。
 
 ### Phase 2 — Web research (opt-in)
 
@@ -149,17 +151,18 @@ No individual confirmation dialog is required for `smoke test skip` / `dev/test 
 Output path (per `.claude/rules/docs.md`):
 
 ```
-docs/experiment/{family}/{yyyymmdd}_case{N}_{topic}/hypotheses.md
+docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/hypotheses.md
 ```
 
 - `{yyyymmdd}` — session injected `currentDate` (NOT shell `date`)
+- `{competition}` — hyphenated slug (`orbit-wars`) or `gymnasium`
 - `{topic}` — snake_case from Phase 0
 - For "追記" mode, overwrite the same path (Phase 0 already backed it up).
 
 Template:
 
 ```markdown
-# Hypotheses — {family}/case{N} {topic}
+# Hypotheses — {competition}/{family}/case{N} {topic}
 
 > 作成日: {yyyy-mm-dd}
 > 最終更新: {yyyy-mm-dd}
@@ -167,7 +170,7 @@ Template:
 > 最大 iteration: {N | リスト消化まで}
 > 主要メトリクス: {例: 固定 seed 評価の eval return 平均 (最終 100k step), env={env id}}
 > 既定 seed 数: {3 | 5 | ...}
-> baseline: {例: ppo/case1 run_id=20260926-120000 (eval return 480 ± 12, 3 seeds)}
+> baseline: {例: gymnasium/reinforce/case1 run_id=20260926-120000 (eval return 480 ± 12, 3 seeds)}
 
 ## 実施しない検証 / 評価 (skip list)
 
@@ -229,10 +232,11 @@ Do not auto-spawn `experiment-plan` / `experiment`. Wait for the user to invoke 
 
 | User says… | Skill behavior |
 |---|---|
-| `/experiment-hypothesize ppo/case1 gae` | Phase 0 skipped (target given). Phase 1 reads case1 + latest run metrics. Phase 2 likely 不要. Phases 3–5 produce 5–10 hypotheses + skip list and write `hypotheses.md`. |
-| "dqn/case1 で LunarLander のサンプル効率を上げたい、Rainbow の各要素も参考にして" | Phase 0 confirms dqn/case1. Phase 2 runs web research on Rainbow ablations. Hypotheses one per component (double / dueling / PER / n-step / noisy / distributional). |
-| "sac の新しい family を切りたい、何から試すか整理して" | Phase 0 `新規 family を切る` → `sac/case1`. First hypothesis = establish the baseline; header `baseline: 未確立 (H1 で確立)`. |
-| "ppo/case1 の hypotheses.md もう古いから作り直して" | Phase 0 picks `再構築`, backs up the existing file, resets. |
+| `/experiment-hypothesize gymnasium/reinforce/case1 gae` | Phase 0 skipped (target given). Phase 1 reads case1 + latest run metrics. Phase 2 likely 不要. Phases 3–5 produce 5–10 hypotheses + skip list and write `hypotheses.md`. |
+| "gymnasium/reinforce/case3 (DQN) で LunarLander のサンプル効率を上げたい、Rainbow の各要素も参考にして" | Phase 0 confirms gymnasium/reinforce/case3. Phase 2 runs web research on Rainbow ablations. Hypotheses one per component (double / dueling / PER / n-step / noisy / distributional). |
+| "SAC を試す case を新しく切りたい、何から試すか整理して" | Phase 0 `新規 case を切る` → next free `gymnasium/reinforce/case<N>` (a new RL algorithm is a new case, not a new family; competition defaults to `gymnasium`). First hypothesis = establish the baseline; header `baseline: 未確立 (H1 で確立)`. |
+| "orbit_wars でルールベースの bot から始めたい、何を試すか整理して" | Phase 0 `新規 family を切る` (method group changes) → `orbit_wars/rulebase/case1`. First hypothesis = establish the baseline; header `baseline: 未確立 (H1 で確立)`. |
+| "gymnasium/reinforce/case1 の hypotheses.md もう古いから作り直して" | Phase 0 picks `再構築`, backs up the existing file, resets. |
 | "実験プランを書いて" (vague) | Belongs to `experiment-plan`. Redirect. |
 
 ## Things to avoid

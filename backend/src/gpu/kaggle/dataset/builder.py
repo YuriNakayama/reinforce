@@ -5,8 +5,8 @@
       backend/tests/, node_modules/
 
 包含:
-    - backend/src/, backend/pipeline/, backend/pyproject.toml, backend/uv.lock,
-      backend/.python-version
+    - backend/src/, backend/simulate/, backend/pipeline/, backend/pyproject.toml,
+      backend/uv.lock, backend/.python-version
     - include_wheels で渡された .whl は <dest>/wheels/ に配置
     - include_data_files で渡された data/... 配下のファイルは
       ``kdata__<a>__<b>__<file>`` の top-level ファイルに flatten して配置
@@ -44,6 +44,7 @@ EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(
 
 INCLUDE_RELATIVE_PATHS: tuple[str, ...] = (
     "backend/src",
+    "backend/simulate",
     "backend/pipeline",
     "backend/pyproject.toml",
     "backend/uv.lock",

@@ -1,8 +1,8 @@
 # Python → JAX Conversion Patterns
 
 Concrete before/after translations, grouped by the construct you're replacing.
-Examples use generic RL structures. The in-repo reference for env-level
-structure is `backend/src/simulate/jaxenv/` (`state.py`, `env.py`, `town.py`).
+Examples use generic RL structures. An in-repo reference for env-level
+structure is `backend/simulate/orbit_wars/jax/`.
 These are distillations — read the source you are porting for the full story.
 
 ## Table of contents
@@ -43,7 +43,7 @@ def team_health(state: EnvState, team: int) -> jax.Array:
 
 Key idea: `entity_valid` distinguishes real slots from padding; you always
 operate on the full `(MAX_ENTITIES,)` array (or `(B, MAX_ENTITIES)` batched).
-`backend/src/simulate/jaxenv/state.py` uses the same idea for its fixed board.
+`backend/simulate/orbit_wars/jax/` uses the same idea (fixed planet / fleet slots + masks).
 
 ## 2. Python loops → lax.scan / vmap
 
@@ -271,8 +271,8 @@ Group related arrays into a `NamedTuple` (transitions, configs, rollout batches)
 or a registered pytree class (`EnvState`). Pytrees flow through `scan`/`vmap`/
 `tree.map` as one object. Use `_replace(field=...)` for functional updates and
 `jax.tree.map(fn, a, b)` for elementwise ops across two same-structured trees
-(e.g. the done-gating freeze in pattern 2). See
-`backend/src/simulate/jaxenv/state.py::EnvState`; a rollout batch is typically
+(e.g. the done-gating freeze in pattern 2). See the
+state `NamedTuple` in `backend/simulate/orbit_wars/jax/`; a rollout batch is typically
 a `NamedTuple(obs, action, logp, reward, done, value)` of `(T, B, …)` arrays.
 
 ## 12. The hard hot-path constructs

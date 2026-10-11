@@ -2,7 +2,7 @@
 name: experiment-execution
 description: >
   Execution runner for reinforce RL experiments under
-  `backend/pipeline/<family>/case<N>/`. Takes a single hypothesis (one line in
+  `backend/pipeline/<competition>/<family>/case<N>/`. Takes a single hypothesis (one line in
   `hypotheses.md` or one `iterN_plan.md`) and drives the full cycle inline in
   the main session: case implementation (config.yaml / train.py / policy.py /
   env.py / evaluate.py) → local smoke (`dev/train --smoke`, verifies the
@@ -16,7 +16,7 @@ description: >
   the user types `/experiment-execution`, or asks to run / execute / iterate /
   kick off an experiment, train a new agent, launch a RunPod run, propose a new
   case, or write up an experiment result — even if they don't explicitly say
-  "execute", phrases like "ppo/case1 で GAE λ を試したい", "dqn/case2 を作って
+  "execute", phrases like "gymnasium/reinforce/case1 で GAE λ を試したい", "gymnasium/reinforce/case2 を DQN で作って
   LunarLander で学習させて", "runpod で学習を回して結果まとめて", "新しい case を
   切って学習させたい", "iter5_plan.md に従って実装して回して", "H3 を実行して"
   all count. Don't trigger this skill for hypothesis-only discussion (use
@@ -43,8 +43,9 @@ If the user is asking for **read-only review**, **dead-code cleanup**, or **infr
 
 ## What "an experiment" means in this repo
 
-- **Family** — the algorithm family directory under `backend/pipeline/` (`ppo` / `dqn` / `sac` / …).
-- **Case** — `case<N>` under `backend/pipeline/<family>/`, append-only. `case1` of every family is the CPU smoke baseline.
+- **Competition** — the environment's origin directory under `backend/pipeline/`: a Kaggle competition's Python name (`orbit_wars`), or `gymnasium` for non-competition work. `docs/` and `data/` use the hyphenated slug (`orbit-wars`).
+- **Family** — the method-group directory under `backend/pipeline/<competition>/`: `reinforce` (reinforcement learning) / `rulebase` (hand-written rules) / `search` (simulator lookahead: MCTS, beam search…) / `imitation` (learning from replays, e.g. behavior cloning) / `evolution` (CMA-ES, genetic algorithms). Non-training studies use a role name (e.g. `simulator`). A specific algorithm (PPO / DQN / SAC …) is not a family — it is what a case tries, stated in the case's README / config. Add a new family only when the method group changes (e.g. `reinforce` vs `rulebase`); a new algorithm within reinforcement learning is a new case.
+- **Case** — `case<N>` under `backend/pipeline/<competition>/<family>/`, append-only. `case1` of every `<competition>/<family>` is the CPU smoke baseline.
 - **Hypothesis** — one sentence + adoption threshold on the fixed-seed eval return.
 - **Seeds** — the case's `config.yaml` seed list; ≥ 3 for anything reportable.
 - **Compute target** — local CPU only / RunPod GPU.
@@ -66,7 +67,7 @@ Resolution priority:
 
 Items to confirm (extract from `iterN_plan.md` / `hypotheses.md`; ask 1–2 questions only if missing):
 
-1. family / case
+1. competition / family / case (competition defaults to `gymnasium` when not a Kaggle competition)
 2. one-sentence hypothesis + scope
 3. primary metric + seed count + baseline (case / run_id, same env id and eval seeds)
 4. compute target (RunPod GPU / local CPU only)
@@ -80,8 +81,8 @@ Parallel `Bash`:
 git status --short
 git rev-parse --abbrev-ref HEAD
 git rev-parse HEAD
-ls backend/pipeline/<family>/
-ls docs/experiment/<family>/
+ls backend/pipeline/<competition>/<family>/
+ls docs/experiment/<competition>/<family>/
 ```
 
 If the tree is dirty and a RunPod launch is planned, decide with the user (commit / stash / proceed without RunPod).
@@ -97,15 +98,16 @@ If the user scoped the request to "plan only", stop here.
 Comply with `.claude/rules/backend/pipeline.md`:
 
 - The case directory has `README.md`, `config.yaml`, `env.py` (`make_env()`), `policy.py`, `train.py`, `evaluate.py`.
+- Imports only from `backend/simulate/` and `backend/src/` — never from another case.
 - Every hyper-parameter, the env id, and the seed list live in `config.yaml` — nothing hardcoded in `.py`.
-- `train.py` is runnable as `python -m pipeline.<family>.case<N>.train [--config PATH] [--smoke]`, reads `REINFORCE_RUN_DIR` (falls back to `data/output/models/<family>/case<N>/runs/<run_id>/`), and writes `config.resolved.yaml`, `metrics.json`, `checkpoint_latest.*`, `best.*`, `eval/seed<K>.json`.
+- `train.py` is runnable as `python -m pipeline.<competition>.<family>.case<N>.train [--config PATH] [--smoke]`, reads `REINFORCE_RUN_DIR` (falls back to `data/output/models/<competition>/<family>/case<N>/runs/<run_id>/`), and writes `config.resolved.yaml`, `metrics.json`, `checkpoint_latest.*`, `best.*`, `eval/seed<K>.json`.
 - Training resumes from `checkpoint_latest.*` when present; checkpoints include optimizer state and the RNG key.
 - A progress marker is emitted at least every 5 minutes (the RunPod watcher kills a pod silent for 15 minutes).
 - Every source of randomness is seeded from the config (numpy / torch / `jax.random.PRNGKey` / `env.reset(seed=...)`).
 
 Never rewrite a case whose results are already recorded in `docs/experiment/` — create `case<N+1>` instead. For a pure config change on an unrecorded case, add a new config file rather than editing the baseline config, so the baseline stays reproducible.
 
-When the case will run on RunPod, register it in `backend/src/gpu/runpod/config/cases.py` (`<family>_case<N>[_variant]` key).
+When the case will run on RunPod, register it in `backend/src/gpu/runpod/config/cases.py` (`<competition>_<family>_case<N>[_variant]` key).
 
 ### Phase 4.5 — Local smoke test (mandatory)
 
@@ -115,11 +117,11 @@ In order:
 
 1. Import sanity:
    ```bash
-   uv run --directory backend python -c "import pipeline.<family>.case<N>.train, pipeline.<family>.case<N>.evaluate"
+   uv run --directory backend python -c "import pipeline.<competition>.<family>.case<N>.train, pipeline.<competition>.<family>.case<N>.evaluate"
    ```
 2. **Smoke training run** (1 update on CPU; verifies the run-directory contract):
    ```bash
-   dev/train --case <family>/case<N> --smoke
+   dev/train --case <competition>/<family>/case<N> --smoke
    ```
    Then check that the smoke run directory contains every file in the run-directory contract (`config.resolved.yaml`, `metrics.json`, `checkpoint_latest.*`, `best.*`, `eval/seed<K>.json`). A missing file means **no remote launch** — the RunPod preflight runs the same `--smoke` and refuses to launch on failure anyway.
 3. **`dev/test`** (mandatory unless the skip list disables it):
@@ -132,7 +134,7 @@ On failure, optionally delegate to `python-build-resolver`. Always pass before p
 
 ### Phase 5 — Launch RunPod GPU
 
-If the skip list sets `RunPod を使わない (local CPU only)`, **skip Phases 5 / 6 / 6.5 entirely**, run `dev/train --case <family>/case<N>` locally (once per seed if `train.py` takes a single seed), and go to Phase 7.
+If the skip list sets `RunPod を使わない (local CPU only)`, **skip Phases 5 / 6 / 6.5 entirely**, run `dev/train --case <competition>/<family>/case<N>` locally (once per seed if `train.py` takes a single seed), and go to Phase 7.
 
 Otherwise:
 
@@ -210,16 +212,16 @@ Honor the skip list to determine evaluation scope:
 
 In order:
 
-1. `dev/runpod pull <run_id>` to fetch artifacts to `data/output/models/<family>/case<N>/runs/<run_id>/`.
-2. `dev/evaluate --case <family>/case<N> --run <run_id>` — fixed-seed evaluation of `best.*`. Do the same for the baseline if its eval files are missing.
+1. `dev/runpod pull <run_id>` to fetch artifacts to `data/output/models/<competition>/<family>/case<N>/runs/<run_id>/`.
+2. `dev/evaluate --case <competition>/<family>/case<N> --run <run_id>` — fixed-seed evaluation of `best.*`. Do the same for the baseline if its eval files are missing.
 3. Decision is based on the **fixed-seed eval return only** (mean ± std and per-seed values vs baseline). The training-batch return is never the headline (`学習バッチの return は引用しない`).
 4. Write `iterN_result.md` next to the plan:
 
 ```markdown
-# {Family}/case{N} — {Topic} (iter{N}) RESULT
+# {competition}/{family}/case{N} — {Topic} (iter{N}) RESULT
 
 > 関連: iterN_plan.md / hypotheses.md
-> run_id: {run_id} / commit: {sha} / case: {family}/case{N}
+> run_id: {run_id} / commit: {sha} / case: {competition}/{family}/case{N}
 > env: {env id} / seeds: {list} / baseline: {case / run_id}
 > 開始: {start} / 終了: {end} / wall-clock: {h} / ハードウェア: {GPU or CPU} / コスト: ${cost}
 
@@ -243,7 +245,7 @@ In order:
 - 次の一手: {follow-up 仮説 / 10 seed 確認 / `dev/runpod promote <run_id>` (user 確認必須)}
 
 ## Artifacts
-- run dir: `data/output/models/<family>/case<N>/runs/<run_id>/`
+- run dir: `data/output/models/<competition>/<family>/case<N>/runs/<run_id>/`
 - best: `.../best.*` / metrics: `.../metrics.json` / eval: `.../eval/`
 ```
 
@@ -279,9 +281,9 @@ Skip Phase 8 entirely when `hypotheses.md` does not exist (one-shot invocation).
 
 | User says… | Skill behavior |
 |---|---|
-| "ppo/case1 で GAE λ を 0.98 にして回して" | Phase 1 (1 question to confirm RunPod vs local) → Phases 2–8 inline. CartPole-scale → likely local CPU. |
+| "gymnasium/reinforce/case1 で GAE λ を 0.98 にして回して" | Phase 1 (1 question to confirm RunPod vs local) → Phases 2–8 inline. CartPole-scale → likely local CPU. |
 | `/experiment-execution H3` | Phase 1 pulls H3 from `hypotheses.md` → internally write the plan → Phases 2–8. |
-| "dqn/case2 の plan.md だけ先に書いて" | Phases 1–3 only; skip Phases 4 onwards. |
+| "gymnasium/reinforce/case2 (DQN) の plan.md だけ先に書いて" | Phases 1–3 only; skip Phases 4 onwards. |
 | "さっきの run xxx の結果を docs にまとめて" | Phase 1 + 7 + 8 only (pull + `dev/evaluate` + result.md + Iteration log row). |
 | "今 RunPod で回ってる run は終わった?" | Phase 6 inline status. |
 | "やっぱり学習率も変えたい" (mid-flight) | Treat as a new iter; do not touch the in-flight run; queue `iterN+1_plan.md`. |

@@ -2,7 +2,7 @@
 name: experiment-plan
 description: >
   Hypothesis-management decision maker and per-iteration `iterN_plan.md`
-  writer for reinforce RL experiments under `backend/pipeline/<family>/case<N>/`.
+  writer for reinforce RL experiments under `backend/pipeline/<competition>/<family>/case<N>/`.
   Reads the case's `hypotheses.md` to decide which mode the next iteration
   should run in: (a) **list-consume** when pending hypotheses exist (pick by
   priority and plan it), (b) **deepen** when no pending hypotheses but the
@@ -11,7 +11,7 @@ description: >
   poor-fit (set `hypotheses.md` state to `paused` and recommend re-running
   `experiment-hypothesize` — no plan written this turn). After deciding, for
   modes (a) and (b) writes one `iterN_plan.md` under
-  `docs/experiment/{family}/{yyyymmdd}_case{N}_{topic}/`. Reads existing case
+  `docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/`. Reads existing case
   code (`config.yaml` / `train.py` / `policy.py` / `env.py`) for a reality
   check, runs a minimal hearing on scope / config diff / compute, and honors
   the case's `hypotheses.md > 実施しない検証 / 評価 (skip list)` so that the
@@ -21,8 +21,8 @@ description: >
   the **initial** hypotheses (that is `experiment-hypothesize`'s job). Does NOT
   do open-ended web research. Use whenever the user types `/experiment-plan`,
   asks for a single iteration's plan ("次の iter の plan 作って", "H3 の plan.md
-  だけ書いて", "ppo/case1 で GAE λ を 0.98 に上げる plan を書きたい",
-  "dqn/case1 に n-step return を入れる plan.md だけ先に書いて"), or hands a
+  だけ書いて", "gymnasium/reinforce/case1 で GAE λ を 0.98 に上げる plan を書きたい",
+  "gymnasium/reinforce/case3 (DQN) に n-step return を入れる plan.md だけ先に書いて"), or hands a
   1-line hypothesis. Don't trigger this skill for initial hypothesis
   brainstorming from scratch (use `experiment-hypothesize`), full-pipeline
   execution including RunPod training (use `experiment-execution`), result
@@ -78,20 +78,20 @@ Resolve the hypothesis being planned and where the experiment directory lives.
 
 Resolution priority:
 
-1. **Inline argument** — `/experiment-plan ppo/case1 GAE λ 0.98` → family/case + 1-sentence hypothesis confirmed.
-2. **Reference into hypotheses.md** — `/experiment-plan H3` or "H3 の plan" → search `docs/experiment/<family>/...`, take the H3 line from the first matching `hypotheses.md`.
-3. **Free-text natural language** — heuristically infer family / case / hypothesis from the overview. If ambiguous, run **at most 1** `AskUserQuestion`.
+1. **Inline argument** — `/experiment-plan gymnasium/reinforce/case1 GAE λ 0.98` → competition/family/case + 1-sentence hypothesis confirmed. A bare `reinforce/case1` (no competition) resolves to competition `gymnasium` unless it names a Kaggle competition's case.
+2. **Reference into hypotheses.md** — `/experiment-plan H3` or "H3 の plan" → search `docs/experiment/<competition>/<family>/...`, take the H3 line from the first matching `hypotheses.md`.
+3. **Free-text natural language** — heuristically infer competition / family / case / hypothesis from the overview (competition defaults to `gymnasium` when not a Kaggle competition). If ambiguous, run **at most 1** `AskUserQuestion`.
 
 Target directory:
 
-- If `docs/experiment/<family>/{yyyymmdd}_case{N}_{topic}/` already exists, reuse it → add `iterN_plan.md`.
+- If `docs/experiment/<competition>/<family>/{yyyymmdd}_case{N}_{topic}/` already exists (`<competition>` = hyphenated slug, e.g. `orbit-wars`, or `gymnasium`), reuse it → add `iterN_plan.md`.
 - Otherwise create it (`{yyyymmdd}` from session `currentDate`, `{topic}` derived as snake_case 1–3 words from the hypothesis).
 - **iter numbering**: `ls` existing `iter*_plan.md` in the directory; new file = `max(N) + 1`.
 - If a plain `plan.md` (no `iter` prefix) exists and you are introducing the iter scheme for the first time, rename it to `iter1_plan.md` first, then write `iter2_plan.md`. Surface the rename to the user in one line before executing it (per `.claude/rules/docs.md`).
 
 ### Step 0.5 — Hypothesis-management decision
 
-**Skip this step entirely** when the invocation already names a specific hypothesis (inline argument like `/experiment-plan ppo/case1 GAE λ 0.98` or `/experiment-plan H3`). The user has already chosen, so no decision is needed — go to Step 1 with that hypothesis.
+**Skip this step entirely** when the invocation already names a specific hypothesis (inline argument like `/experiment-plan gymnasium/reinforce/case1 GAE λ 0.98` or `/experiment-plan H3`). The user has already chosen, so no decision is needed — go to Step 1 with that hypothesis.
 
 Run this step when:
 - The user invoked `/experiment-plan` without a specific hypothesis, **or**
@@ -132,14 +132,14 @@ If `hypotheses.md` does not exist (one-shot single-hypothesis invocation with no
 
 No user interaction. Read:
 
-- `backend/pipeline/<family>/case<N>/` — `config.yaml` (env id, seed list, total steps, hyper-parameters), `train.py` (update rule), `policy.py`, `env.py`. Goal: identify the exact config keys / files the hypothesis touches.
+- `backend/pipeline/<competition>/<family>/case<N>/` — `config.yaml` (env id, seed list, total steps, hyper-parameters), `train.py` (update rule), `policy.py`, `env.py`. Goal: identify the exact config keys / files the hypothesis touches.
 - The same directory's `hypotheses.md` (if present) — extract the skip list, primary metric, default seed count, baseline, exception conditions.
 - Recent `iter*_result.md` / `iter*_analysis.md` (1–2 files, if any) — referenced from the plan's `関連:` line.
 - `backend/src/gpu/runpod/config/cases.py` — whether the case is already registered for RunPod.
 
 Surface a 3–5 line orientation to the user (in Japanese):
 
-> 対象: `pipeline/<family>/case<N>/`、env={env id}、現状: X / Y / Z。`hypotheses.md` の skip list: {主要 2-3 件}。baseline: {case / run_id}。関連 iter: {paths}。
+> 対象: `pipeline/<competition>/<family>/case<N>/`、env={env id}、現状: X / Y / Z。`hypotheses.md` の skip list: {主要 2-3 件}。baseline: {case / run_id}。関連 iter: {paths}。
 
 ### Step 2 — Minimal hearing
 
@@ -163,7 +163,7 @@ If `hypotheses.md` does not exist (one-shot invocation), add 1 question to captu
 Target path:
 
 ```
-docs/experiment/{family}/{yyyymmdd}_case{N}_{topic}/iterN_plan.md
+docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/iterN_plan.md
 ```
 
 Template (the `## 検証方法` section must reflect the skip list):
@@ -186,7 +186,7 @@ Template (the `## 検証方法` section must reflect the skip list):
 - 過去 iter の所見: {related result.md/analysis.md の 1-2 行}
 
 ## スコープ (Scope)
-- 対象 case: `backend/pipeline/<family>/case<N>/` ({新 case | config 変更のみ})
+- 対象 case: `backend/pipeline/<competition>/<family>/case<N>/` ({新 case | config 変更のみ})
 - 変更ファイル: {config.yaml / train.py / policy.py / env.py}
 - config 差分: {key: before → after}
 
@@ -202,10 +202,10 @@ Template (the `## 検証方法` section must reflect the skip list):
 - {例外条件があれば: 例 H3 のみ inconclusive 時に 10 seed 追加}
 
 ### 実施する検証
-- smoke: `dev/train --case <family>/case<N> --smoke` (run-dir 契約の確認)
+- smoke: `dev/train --case <competition>/<family>/case<N> --smoke` (run-dir 契約の確認)
 - ローカル: `dev/test`
-- 学習: `dev/runpod train <sha> --case <registry key>` (RunPod skip 時は `dev/train --case <family>/case<N>`)、想定所要時間 {if known}
-- 評価: `dev/evaluate --case <family>/case<N> --run <run_id>`、seed 数 {n}、env={env id}、baseline={case / run_id} と同一の評価 seed
+- 学習: `dev/runpod train <sha> --case <registry key>` (RunPod skip 時は `dev/train --case <competition>/<family>/case<N>`)、想定所要時間 {if known}
+- 評価: `dev/evaluate --case <competition>/<family>/case<N> --run <run_id>`、seed 数 {n}、env={env id}、baseline={case / run_id} と同一の評価 seed
 - 主要メトリクス: {metric}、採否しきい値: {例: baseline 比 +10% かつ全 seed で baseline 以上}
 - 記録: wall-clock とハードウェア
 
@@ -245,11 +245,11 @@ Do not auto-spawn `experiment-execution` or `experiment-hypothesize`.
 | User says… | Skill behavior |
 |---|---|
 | `/experiment-plan H3` | Step 0 pulls H3 (inline hypothesis) → Step 0.5 skipped → Step 1 reality check → Step 2 only confirms skip-list overrides → Step 3 writes `iterN_plan.md`. Mode = list-consume. |
-| `/experiment-plan ppo/case1 で GAE λ 0.98` | Step 0 inline → Step 0.5 skipped → if no `hypotheses.md`, treat as one-shot list-consume and ask metric / seed count / baseline once. |
+| `/experiment-plan gymnasium/reinforce/case1 で GAE λ 0.98` | Step 0 inline → Step 0.5 skipped → if no `hypotheses.md`, treat as one-shot list-consume and ask metric / seed count / baseline once. |
 | "次 iter の plan を作って" (no specific hypothesis) | Step 0 confirms case in 1 question → **Step 0.5 picks the mode**. Pending list non-empty → list-consume; empty + adopted/inconclusive last result → deepen (append row); else → broaden (paused). |
 | (loop tick) `experiment` invokes this skill at the top of a tick | Step 0 skipped (case known) → Step 0.5 picks mode → Steps 1–3 if list-consume / deepen, otherwise stop and return broaden. |
-| "dqn/case1 に PER を入れる plan、元論文の設定も確認して" | Step 2 plans a new case (dqn/case2). A single-URL spot-check of the named paper is OK; broader surveys are redirected. |
-| "ppo/case1 の仮説を全部リストアップして" | Initial brainstorming — belongs to `experiment-hypothesize`. Redirect. |
+| "gymnasium/reinforce/case3 (DQN) に PER を入れる plan、元論文の設定も確認して" | Step 2 plans a new case (gymnasium/reinforce/case4, DQN + PER). A single-URL spot-check of the named paper is OK; broader surveys are redirected. |
+| "gymnasium/reinforce/case1 の仮説を全部リストアップして" | Initial brainstorming — belongs to `experiment-hypothesize`. Redirect. |
 | "paused になったから幅出しして" | Belongs to `experiment-hypothesize`. Redirect (this skill only **decides** to broaden; it does not enumerate the new list). |
 
 ## Things to avoid

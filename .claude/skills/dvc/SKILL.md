@@ -28,7 +28,7 @@ If the user already wrote a specific command (`dvc push`, `dvc status -c`), just
 These keep the commands working correctly without relitigating them every run:
 
 - DVC binary: `backend/.venv/bin/dvc` (the venv has `dvc[s3]` installed). Calling plain `dvc` from outside `backend/` may not be on PATH; the venv path is reliable from any cwd.
-- Run from the **repo root** (`/Users/user/project/reinforce/.claude/worktrees/<branch>/` or the main repo). `.dvc/` lives at the root. There is **no `dvc.yaml`**: nothing is a DVC pipeline stage. Every tracked path is a `dvc add`ed directory with its own `<path>.dvc` stub — mainly one per training run (`data/output/models/<family>/<case>/runs/<run_id>.dvc`, created by the GPU onstart or by hand).
+- Run from the **repo root** (`/Users/user/project/reinforce/.claude/worktrees/<branch>/` or the main repo). `.dvc/` lives at the root. There is **no `dvc.yaml`**: nothing is a DVC pipeline stage. Every tracked path is a `dvc add`ed directory with its own `<path>.dvc` stub — mainly one per training run (`data/output/models/<competition>/<family>/<case>/runs/<run_id>.dvc`, created by the GPU onstart or by hand).
 - If `.dvc/` does not exist yet, stop and tell the user the DVC remote is not set up (see `.claude/rules/infra.md` / `.claude/rules/data.md`); do not run `dvc init` on your own.
 - Default remote is `s3` with profile `reinforce` (configured in `.dvc/config.local`). No `--remote` flag needed.
 - Shared cache is `/Users/user/project/reinforce/.dvc/cache` so multiple worktrees deduplicate — but **don't run two `dvc push` simultaneously** (lock contention). For pull/status the read concurrency is fine.

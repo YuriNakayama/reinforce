@@ -5,7 +5,7 @@
 Before ANY commit:
 - [ ] No hardcoded secrets (API keys, tokens, `GIT_PAT`) and no hardcoded S3 bucket names / AWS account IDs (use `REINFORCE_DVC_BUCKET`)
 - [ ] Nothing under `data/`, no `*.tfstate` / `terraform.tfvars`, no `.env` staged
-- [ ] Shell commands built from user / CLI input are passed as argument lists, not interpolated strings (`dev/*`, `backend/src/gpu/**`)
+- [ ] Shell commands built from user / CLI input are passed as argument lists, not interpolated strings (`dev/*`, `backend/src/gpu/**`, `backend/src/submit/**`)
 - [ ] Checkpoints are loaded only from our own runs (`torch.load(..., weights_only=True)`; never unpickle files from unknown sources)
 - [ ] Logs and S3-uploaded onstart output don't echo credentials
 

@@ -2,8 +2,9 @@
 name: experiment
 description: >
   Hypothesis-list–driven iteration loop for reinforce RL experiments under
-  `backend/pipeline/<family>/case<N>/` (family = algorithm family such as
-  `ppo` / `dqn` / `sac`). The single source of truth is the target case's
+  `backend/pipeline/<competition>/<family>/case<N>/` (competition = Kaggle
+  competition or `gymnasium`; family = method group: `reinforce` /
+  `rulebase` / `search` / `imitation` / `evolution`). The single source of truth is the target case's
   `hypotheses.md` (created by `experiment-hypothesize`). Hears 3 things from
   the user via `AskUserQuestion`: (1) the target `hypotheses.md` path, (2) the
   max iteration count, and (3) the loop cadence. Registers a `schedule` (cron)
@@ -47,7 +48,7 @@ If the target case has no `hypotheses.md`, **redirect to `experiment-hypothesize
 
 Run **one round** of `AskUserQuestion` (3 questions). Selection + Other format. The first question's description: `各質問で「Other」を選ぶと自由記述も可能です。`
 
-1. **Target `hypotheses.md` path** — `ls docs/experiment/*/*/hypotheses.md`, surface up to 5 candidates as `family/case<N>/{topic} (残 X 仮説)`. `Other` accepts a free-text path. If no matching file exists, suggest `/experiment-hypothesize で先に作成` and **terminate this skill** (we don't start from an empty list).
+1. **Target `hypotheses.md` path** — `ls docs/experiment/*/*/*/hypotheses.md`, surface up to 5 candidates as `competition/family/case<N>/{topic} (残 X 仮説)`. `Other` accepts a free-text path. If no matching file exists, suggest `/experiment-hypothesize で先に作成` and **terminate this skill** (we don't start from an empty list).
 
 2. **Max iterations (stop condition)**:
    - `1` (smoke) / `3` / `5` ⭐推薦 / `10` / `仮説リストを使い切るまで` / `上限なし (ユーザー停止指示まで)` ⚠️ / `Other`
@@ -109,7 +110,7 @@ Each tick performs these steps in order (= one hypothesis = one cycle). **The dr
 5. **Call `experiment-analysis`** — Phase 1.5 defaults to "直前 iter のみ". When the skip list contains `学習曲線分析は実施しない`, run in skip mode. Phase 4.5 writes the **adoption verdict only** (checkbox flip + Iteration log row update + `最終更新`). It does **not** touch `状態:` and does **not** append new hypotheses.
 
 6. **Per-tick report** (≤ 3 lines):
-   - iter N/{max}: mode (list-consume / deepen) + family/case + hypothesis (one sentence)
+   - iter N/{max}: mode (list-consume / deepen) + competition/family/case + hypothesis (one sentence)
    - primary metric (eval return mean ± std over n seeds, Δ vs baseline) + verdict
    - next-tick schedule (`schedule` → next cron time, `loop` → interval, `逐次` → "starting next hypothesis immediately"). On the next tick, `experiment-plan` may emit broaden if rejections accumulated.
 
@@ -131,7 +132,7 @@ On stop:
 3. **Aggregate report** (5–10 lines, Japanese):
    - completed iter count / max
    - verdict counts (adopted / rejected / inconclusive)
-   - best iter by fixed-seed eval return (family/case + run_id + mean ± std, n seeds, Δ vs baseline)
+   - best iter by fixed-seed eval return (competition/family/case + run_id + mean ± std, n seeds, Δ vs baseline)
    - total wall-clock and RunPod cost across ticks
    - `hypotheses.md` path + each iter's result.md / analysis.md path
    - recommended next action (e.g. "iter3 の GAE λ=0.98 を採用、10 seed 確認を `/experiment-plan` で起票" / "`dev/runpod promote <run_id>` は user 確認後" / "ジャンル paused、`/experiment-hypothesize` で再構築推奨")
@@ -156,11 +157,11 @@ On stop:
 | User says… | Skill behavior |
 |---|---|
 | `/experiment` | Phase 0 hearing → confirm target `hypotheses.md` → Phase 2 register loop → Phase 3 starts ticks. |
-| "ppo/case2 の hypotheses.md を 5 個分回して、夜中に回しておきたい" | Phase 0 confirms path / max=5 / cadence (align with expected tick duration — 3 seeds × training + eval) → register cron or recommend `逐次` → aggregate report in the morning. |
+| "gymnasium/reinforce/case2 の hypotheses.md を 5 個分回して、夜中に回しておきたい" | Phase 0 confirms path / max=5 / cadence (align with expected tick duration — 3 seeds × training + eval) → register cron or recommend `逐次` → aggregate report in the morning. |
 | "止めるまで仮説出し続けたい" | Phase 0 max="上限なし" + RunPod cost warning → recommend `逐次` → report each tick, continue until the user says stop. |
 | "仮説 1 個だけ試して" | Not a loop — redirect to `/experiment-execution`. |
 | "今走ってるループ止めて" | Phase 4: cancel cron / loop → set `hypotheses.md` state to `stopped` → aggregate report. |
-| "dqn/case1 の hypotheses.md がまだ無い" | Redirect: `/experiment-hypothesize で先に作成してください`. |
+| "gymnasium/reinforce/case3 (DQN) の hypotheses.md がまだ無い" | Redirect: `/experiment-hypothesize で先に作成してください`. |
 | "rejected 続きで paused になった" | Surface the broaden suggestion (`/experiment-hypothesize`). No auto-spawn. |
 
 ## Things to avoid
