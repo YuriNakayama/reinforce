@@ -1,0 +1,25 @@
+# Python extension module `orbit_wars_rs`, built with maturin.
+# Installed into the backend venv via the `orbit-wars-rust` dependency group:
+#   uv sync --group orbit-wars-rust     (needs cargo on PATH)
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "orbit-wars-rs"
+version = "0.1.0"
+description = "Rust port of the Orbit Wars rules (kaggle-environments 1.33.0)"
+requires-python = ">=3.10"
+
+[tool.maturin]
+module-name = "orbit_wars_rs"
+features = ["extension-module"]
+
+[tool.uv]
+# Rebuild the extension on `uv sync` whenever the Rust sources change.
+cache-keys = [
+    { file = "pyproject.toml" },
+    { file = "Cargo.toml" },
+    { file = "Cargo.lock" },
+    { file = "src/**/*.rs" },
+]

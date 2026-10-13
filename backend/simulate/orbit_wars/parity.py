@@ -1,7 +1,7 @@
 """Behaviour comparison of a candidate simulator against the official engine.
 
 Golden data: official episodes (the Python reference is bit-identical to them,
-see tests/e2e/simulate/orbit_wars/test_reference_parity.py).
+see tests/e2e/simulate/orbit_wars/test_python_parity.py).
 
   1. transition  every recorded state_t + actions_t -> compare state_{t+1}
   2. replay      start from the scenario, feed the recorded actions, compare
@@ -12,11 +12,14 @@ see tests/e2e/simulate/orbit_wars/test_reference_parity.py).
 Usage (needs the official engine for golden data):
     uv run --directory backend --with kaggle-environments==1.33.0 \
         python -m simulate.orbit_wars.parity --impl jax --dtype f64 --seeds 0:100
+    (`--impl rust` needs `uv sync --group orbit-wars-rust` first.)
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
+import importlib
 import json
 import logging
 import math
@@ -26,85 +29,55 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from types import SimpleNamespace
+from typing import Any, Protocol, cast
 
 from simulate.orbit_wars.compare import compare_states
 from simulate.orbit_wars.kaggle.official import run_official
-from simulate.orbit_wars.python.reference import (
+from simulate.orbit_wars.python.env import (
     CENTER,
     ROTATION_RADIUS_LIMIT,
     Move,
     Scenario,
     State,
     make_scenario,
-    reset,
 )
-from simulate.orbit_wars.python.reference import step as ref_step
 
 logger = logging.getLogger(__name__)
 
 Policy = Callable[[State, int], list[Move]]
 
 
-class Candidate(Protocol):
-    """A simulator under test. States are converted to/from the reference form."""
+class Env(Protocol):
+    """The interface every `env.py` (python / jax / rust) exposes."""
 
-    def transitions(
-        self, scenario: Scenario, states: list[State], actions: list[list[list[Move]]]
-    ) -> list[State]: ...
+    def reset(self, scenario: Scenario) -> State: ...
 
     def step(
         self, scenario: Scenario, state: State, actions: list[list[Move]]
     ) -> State: ...
 
-
-class JaxCandidate:
-    def __init__(self, dtype: str) -> None:
-        import jax
-
-        if dtype == "f64":
-            jax.config.update("jax_enable_x64", True)  # type: ignore[no-untyped-call]
-        import jax.numpy as jnp
-
-        from simulate.orbit_wars.jax import env as jax_env
-
-        self.J = jax_env
-        self.jax = jax
-        self.dtype = jnp.float64 if dtype == "f64" else jnp.float32
-        self._one = jax_env.make_step(dtype=self.dtype)
-        self._many = jax.jit(
-            jax.vmap(
-                lambda sc, st, ac: jax_env.step(sc, st, ac, dtype=self.dtype),
-                in_axes=(None, 0, 0),
-            )
-        )
-
-    def transitions(
+    def step_many(
         self, scenario: Scenario, states: list[State], actions: list[list[list[Move]]]
-    ) -> list[State]:
-        J, jax = self.J, self.jax
-        sc = J.scenario_to_jax(scenario, self.dtype)
-        st = [J.state_to_jax(scenario, s, self.dtype) for s in states]
-        ac = [J.actions_to_jax(a, self.dtype) for a in actions]
-        stack = jax.tree.map(lambda *xs: jax.numpy.stack(xs), *st)
-        acts = jax.tree.map(lambda *xs: jax.numpy.stack(xs), *ac)
-        out = self._many(sc, stack, acts)
-        return [
-            J.state_from_jax(scenario, jax.tree.map(lambda x, i=i: x[i], out))
-            for i in range(len(states))
-        ]
+    ) -> list[State]: ...
 
-    def step(
-        self, scenario: Scenario, state: State, actions: list[list[Move]]
-    ) -> State:
-        J = self.J
-        out = self._one(
-            J.scenario_to_jax(scenario, self.dtype),
-            J.state_to_jax(scenario, state, self.dtype),
-            J.actions_to_jax(actions, self.dtype),
-        )
-        result: State = J.state_from_jax(scenario, out)
-        return result
+
+IMPLS: tuple[str, ...] = ("python", "jax", "rust")
+
+
+def load_env(impl: str, dtype: str = "f64") -> Env:
+    """The `env.py` module of an implementation (JAX: bound to `dtype`)."""
+    module = importlib.import_module(f"simulate.orbit_wars.{impl}.env")
+    if impl != "jax":
+        return cast(Env, module)
+    return cast(
+        Env,
+        SimpleNamespace(
+            reset=functools.partial(module.reset, dtype=dtype),
+            step=functools.partial(module.step, dtype=dtype),
+            step_many=functools.partial(module.step_many, dtype=dtype),
+        ),
+    )
 
 
 # --- deterministic policies for the outcome check (official agent logic) -----
@@ -180,14 +153,14 @@ def _scores(state: State) -> list[int]:
     return out
 
 
-def check_episode(cand: Candidate, seed: int, agents: list[str]) -> EpisodeReport:
+def check_episode(cand: Env, seed: int, agents: list[str]) -> EpisodeReport:
     ep = run_official(seed, agents)
     scenario = make_scenario(seed)
     rep = EpisodeReport(seed=seed, agents=agents, transitions=len(ep.actions))
 
     # 1. transition
     kinds: Counter[str] = Counter()
-    outs = cand.transitions(scenario, ep.states[:-1], ep.actions)
+    outs = cand.step_many(scenario, ep.states[:-1], ep.actions)
     for t, out in enumerate(outs):
         c = compare_states(out, ep.states[t + 1])
         rep.t_max_float_err = max(rep.t_max_float_err, c.max_float_err)
@@ -197,7 +170,7 @@ def check_episode(cand: Candidate, seed: int, agents: list[str]) -> EpisodeRepor
     rep.t_mismatch_kinds = dict(kinds)
 
     # 2. replay
-    state = reset(scenario)
+    state = cand.reset(scenario)
     for t, moves in enumerate(ep.actions):
         state = cand.step(scenario, state, moves)
         c = compare_states(state, ep.states[t + 1])
@@ -213,16 +186,12 @@ def check_episode(cand: Candidate, seed: int, agents: list[str]) -> EpisodeRepor
             for i, a in enumerate(agents)
         ]
 
-    for which, stepper in (("ref", None), ("cand", cand)):
+    for which, env in (("ref", load_env("python")), ("cand", cand)):
         pols = policies()
-        state = reset(scenario)
+        state = env.reset(scenario)
         while not state.done:
             moves = [pol(state, i) for i, pol in enumerate(pols)]
-            state = (
-                ref_step(scenario, state, moves)
-                if stepper is None
-                else stepper.step(scenario, state, moves)
-            )
+            state = env.step(scenario, state, moves)
         if which == "ref":
             rep.o_ref_rewards, rep.o_ref_steps = state.rewards, state.step
         else:
@@ -264,7 +233,7 @@ def _seeds(spec: str) -> list[int]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--impl", choices=["jax"], default="jax")
+    parser.add_argument("--impl", choices=IMPLS, default="jax")
     parser.add_argument("--dtype", choices=["f64", "f32"], default="f64")
     parser.add_argument("--seeds", default="0:10", help="a:b (half-open) or one seed")
     parser.add_argument(
@@ -276,7 +245,7 @@ def main() -> None:
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    cand = JaxCandidate(args.dtype)
+    cand = load_env(args.impl, args.dtype)  # --dtype only affects jax
     reports = []
     start = time.perf_counter()
     for seed in _seeds(args.seeds):
@@ -293,7 +262,7 @@ def main() -> None:
             )
     summary = {
         "impl": args.impl,
-        "dtype": args.dtype,
+        "dtype": args.dtype if args.impl == "jax" else "f64",
         "seeds": args.seeds,
         "wall_s": time.perf_counter() - start,
         **summarize(reports),

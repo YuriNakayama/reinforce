@@ -7,7 +7,7 @@ reproducing Python's RNG. See
 `docs/experiment/orbit-wars/simulator/20261006_case1_simulator/plan.md`.
 """
 
-from simulate.orbit_wars.python.reference import (
+from simulate.orbit_wars.python.env import (
     CometSpawn,
     Config,
     Scenario,

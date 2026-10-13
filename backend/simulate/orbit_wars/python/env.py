@@ -21,6 +21,11 @@ RNG (the comet schedule does not depend on the players' actions).
 
 `step` is a pure function: the next State depends only on (scenario, state,
 actions), so any turn can be replayed from a recorded State.
+
+Interface shared by every implementation's `env.py` (python / jax / rust):
+    reset(scenario, config=None) -> State
+    step(scenario, state, actions, config=None) -> State
+    step_many(scenario, states, actions_list, config=None) -> list[State]
 """
 
 from __future__ import annotations
@@ -474,8 +479,11 @@ def make_scenario(
 # --- simulation --------------------------------------------------------------
 
 
-def reset(scenario: Scenario) -> State:
-    """State before the first turn (the official observation at step 0)."""
+def reset(scenario: Scenario, config: Config | None = None) -> State:
+    """State before the first turn (the official observation at step 0).
+
+    `config` is unused; it keeps the signature shared by every `env.py`.
+    """
     return State(
         planets=copy.deepcopy(scenario.planets),
         initial_planets=copy.deepcopy(scenario.initial_planets),
@@ -502,6 +510,16 @@ def step(
         return scenario.spawn_at(spawn_step)
 
     return _step(state, actions, scheduled, config or Config())
+
+
+def step_many(
+    scenario: Scenario,
+    states: list[State],
+    actions: list[list[list[Move]]],
+    config: Config | None = None,
+) -> list[State]:
+    """Independent transitions `states[i] --actions[i]--> result[i]`."""
+    return [step(scenario, s, a, config) for s, a in zip(states, actions, strict=True)]
 
 
 def _step(  # noqa: C901

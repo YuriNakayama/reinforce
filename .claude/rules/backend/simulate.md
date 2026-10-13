@@ -15,7 +15,8 @@ backend/simulate/
     python/              Reference simulator: the official rules, driven by a Scenario
     kaggle/              Official engine runner: plays episodes, records states + actions
     jax/                 JAX port (jit + vmap)
-    rust/                Rust port (planned)
+    rust/                Rust port: Cargo crate built with maturin into `orbit_wars_rs`
+                         (`uv sync --group orbit-wars-rust`, needs cargo on PATH)
 ```
 
 - `simulate/<competition>/` imports only itself. Nothing here imports another competition, `backend/src/` or `backend/pipeline/`.
@@ -25,6 +26,7 @@ backend/simulate/
 
 | Rule | Why |
 |---|---|
+| Every implementation's entry point is `env.py` with the same functions on the reference types: `reset(scenario, config=None)`, `step(scenario, state, actions, config=None)`, `step_many(scenario, states, actions_list, config=None)`. Implementation-specific options are keyword-only (e.g. JAX `dtype=`); fast native / array paths are extra functions | Implementations are interchangeable in the parity checks and in training code |
 | `step(scenario, state, actions) -> state` is a pure function; the next state depends only on these three | Any recorded turn can be replayed in isolation (transition check) |
 | No RNG inside the environment. Everything that does not depend on actions (map, comet schedule, …) comes from a **Scenario** built once from the seed | Ports never have to reproduce Python's RNG |
 | `state` holds exactly the official observation's information; anything precomputed is rebuilt from scenario + state inside `step` | Loading a recorded state fully determines the next one |

@@ -5,7 +5,7 @@ Research repository for **reinforcement learning (RL)**. The goal is to survey a
 Environments come from two sources:
 
 - **Gymnasium** standard tasks (CartPole, LunarLander, MuJoCo, Atari) for algorithm reproduction against published numbers.
-- **Competition simulators** under `backend/simulate/<competition>/` — e.g. Kaggle Orbit Wars: a Python reference that is bit-identical to the official engine, plus fast ports (JAX `jit` + `vmap`, Rust planned) validated against it. See `docs/develop/reference/simulator/` for the measured JAX speed-ups (and the Metal caveat).
+- **Competition simulators** under `backend/simulate/<competition>/` — e.g. Kaggle Orbit Wars: a Python reference that is bit-identical to the official engine, plus fast ports (JAX `jit` + `vmap`, Rust) validated against it. See `docs/develop/reference/simulator/` for the measured JAX speed-ups (and the Metal caveat).
 
 Everything is organised **per competition**: `gymnasium` is used as the competition name for experiments that are not tied to a Kaggle competition.
 
@@ -47,7 +47,7 @@ backend/                Python implementation (pyproject.toml / uv.lock live her
       python/           Reference simulator (bit-identical to the official engine)
       kaggle/           Official kaggle_environments runner / recorder
       jax/              JAX port (jit + vmap)
-      rust/             Rust port (planned)
+      rust/             Rust port (Cargo crate -> orbit_wars_rs, uv group orbit-wars-rust)
   pipeline/             Experiments: <competition>/<family>/case<N>/
     gymnasium/reinforce/case1/  e.g. PPO on CartPole — the smoke-test baseline
   tests/                Pytest: {unit,integration,e2e}/{src,simulate,pipeline}/...

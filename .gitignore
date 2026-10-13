@@ -79,3 +79,6 @@ infra/**/terraform.tfvars
 
 # example/ one-shot outputs (metrics, videos, plots)
 example/**/runs/
+
+# Rust build output (simulate/<competition>/rust/)
+backend/simulate/**/target/

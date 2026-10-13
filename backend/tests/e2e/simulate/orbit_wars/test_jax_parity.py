@@ -10,19 +10,19 @@ import pytest
 
 pytest.importorskip("kaggle_environments")
 
-from simulate.orbit_wars.parity import JaxCandidate, check_episode  # noqa: E402
+from simulate.orbit_wars.parity import Env, check_episode, load_env  # noqa: E402
 
 CASES = [(s, p) for s in range(3) for p in ("starter,starter", "random,starter")]
 
 
 @pytest.fixture(scope="module")
-def candidate() -> JaxCandidate:
-    return JaxCandidate("f64")
+def candidate() -> Env:
+    return load_env("jax", "f64")
 
 
 @pytest.mark.parametrize(("seed", "agents"), CASES)
 def test_jax_float64_agrees_with_official(
-    candidate: JaxCandidate, seed: int, agents: str
+    candidate: Env, seed: int, agents: str
 ) -> None:
     rep = check_episode(candidate, seed, agents.split(","))
 

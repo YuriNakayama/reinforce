@@ -5,7 +5,7 @@ import copy
 import pytest
 
 from simulate.orbit_wars import Scenario, make_scenario, reset, step
-from simulate.orbit_wars.python.reference import COMET_SPAWN_STEPS
+from simulate.orbit_wars.python.env import COMET_SPAWN_STEPS
 
 
 @pytest.fixture(scope="module")

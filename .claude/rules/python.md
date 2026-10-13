@@ -34,7 +34,7 @@ backend/src/
   submit/          Kaggle submission packaging (planned)
 
 backend/simulate/
-  <competition>/   python/ (reference) | kaggle/ (official engine) | jax/ | rust/ (planned)
+  <competition>/   python/ (reference) | kaggle/ (official engine) | jax/ | rust/
 
 backend/pipeline/
   <competition>/<family>/case<N>/   train.py / evaluate.py / env.py / policy.py / config.yaml

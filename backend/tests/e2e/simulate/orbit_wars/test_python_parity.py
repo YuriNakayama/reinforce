@@ -18,7 +18,7 @@ from simulate.orbit_wars.kaggle.official import (  # noqa: E402
     OfficialEpisode,
     run_official,
 )
-from simulate.orbit_wars.python.reference import State  # noqa: E402
+from simulate.orbit_wars.python.env import State  # noqa: E402
 
 SEEDS = list(range(10))
 AGENT_PAIRS = [["starter", "starter"], ["random", "random"], ["random", "starter"]]

@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from simulate.orbit_wars.python.reference import State
+from simulate.orbit_wars.python.env import State
 
 # Indices of float entries in planet / fleet rows.
 PLANET_FLOATS: tuple[int, ...] = (2, 3, 4)  # x, y, radius

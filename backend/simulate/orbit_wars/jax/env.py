@@ -1,8 +1,11 @@
 """JAX port of the Orbit Wars rules (2 players), driven by a Scenario.
 
-`step(scenario, state, actions)` is a pure function over fixed-size arrays, so
-it can be `jit`ted and `vmap`ped over a batch of games. Every rule follows the
-Python reference (`simulate.orbit_wars.python.reference`, itself bit-identical to the
+`array_step(scenario, state, actions)` is a pure function over fixed-size
+arrays, so it can be `jit`ted and `vmap`ped over a batch of games. The shared
+interface (`reset` / `step` / `step_many` on reference types, see
+`simulate.orbit_wars.python.env`) wraps it; pick the precision with
+`dtype="f64"|"f32"`. Every rule follows the
+Python reference (`simulate.orbit_wars.python.env`, itself bit-identical to the
 official engine) in the same order of operations:
 
   expire comets -> spawn comets -> launch (sequential, in move order) ->
@@ -20,6 +23,7 @@ Floating point: pass `dtype=jnp.float64` (needs `jax_enable_x64`) or
 
 from __future__ import annotations
 
+import functools
 import math
 from typing import Any, NamedTuple
 
@@ -27,7 +31,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
-from simulate.orbit_wars.python.reference import (
+from simulate.orbit_wars.python.env import (
     BOARD_SIZE,
     CENTER,
     COMET_PRODUCTION,
@@ -39,6 +43,7 @@ from simulate.orbit_wars.python.reference import (
     Scenario,
     State,
 )
+from simulate.orbit_wars.python.env import reset as _reference_reset
 
 P_MAX: int = 48  # planet slots (ids < 48: <= 40 planets + 4 live comets)
 F_MAX: int = 256  # fleet slots
@@ -525,14 +530,14 @@ def _finish(s: JaxState, t: Array, cfg: Config) -> JaxState:
     )
 
 
-def step(
+def array_step(
     scenario: JaxScenario,
     state: JaxState,
     actions: JaxActions,
     config: Config = Config(),  # noqa: B008
     dtype: Any = jnp.float64,
 ) -> JaxState:
-    """One turn. Pure; returns `state` unchanged once the game is done."""
+    """One turn on arrays. Pure; returns `state` unchanged once the game is done."""
     s = state
     t = s.step
     # Comets past the end of their path leave before launches.
@@ -550,14 +555,86 @@ def step(
     return out
 
 
-def make_step(
+def make_array_step(
     config: Config = Config(),  # noqa: B008
     dtype: Any = jnp.float64,
     batched: bool = False,
 ) -> Any:
-    """`jit`ted step; `batched=True` vmaps over a leading game axis."""
+    """`jit`ted `array_step`; `batched=True` vmaps over a leading game axis."""
 
     def fn(sc: JaxScenario, st: JaxState, ac: JaxActions) -> JaxState:
-        return step(sc, st, ac, config, dtype)
+        return array_step(sc, st, ac, config, dtype)
 
     return jax.jit(jax.vmap(fn) if batched else fn)
+
+
+# --- interface shared by every env.py (reference types in, reference types out)
+
+DTYPES: dict[str, Any] = {"f64": jnp.float64, "f32": jnp.float32}
+
+
+@functools.cache
+def _compiled(config: Config, dtype: str) -> tuple[Any, Any, Any]:
+    """(jax dtype, jitted one-game step, jitted many-transition step)."""
+    if dtype == "f64":
+        jax.config.update("jax_enable_x64", True)  # type: ignore[no-untyped-call]
+    jdtype = DTYPES[dtype]
+    one = make_array_step(config, jdtype)
+    many = jax.jit(
+        jax.vmap(
+            lambda sc, st, ac: array_step(sc, st, ac, config, jdtype),
+            in_axes=(None, 0, 0),
+        )
+    )
+    return jdtype, one, many
+
+
+def reset(
+    scenario: Scenario, config: Config | None = None, *, dtype: str = "f64"
+) -> State:
+    """State before the first turn, round-tripped through this port's arrays."""
+    jdtype, _, _ = _compiled(config or Config(), dtype)
+    return state_from_jax(
+        scenario, state_to_jax(scenario, _reference_reset(scenario), jdtype)
+    )
+
+
+def step(
+    scenario: Scenario,
+    state: State,
+    actions: list[list[Move]],
+    config: Config | None = None,
+    *,
+    dtype: str = "f64",
+) -> State:
+    """One turn: (scenario, state, actions) -> next state."""
+    jdtype, one, _ = _compiled(config or Config(), dtype)
+    out = one(
+        scenario_to_jax(scenario, jdtype),
+        state_to_jax(scenario, state, jdtype),
+        actions_to_jax(actions, jdtype),
+    )
+    return state_from_jax(scenario, out)
+
+
+def step_many(
+    scenario: Scenario,
+    states: list[State],
+    actions: list[list[list[Move]]],
+    config: Config | None = None,
+    *,
+    dtype: str = "f64",
+) -> list[State]:
+    """Independent transitions, computed in one vmapped call."""
+    jdtype, _, many = _compiled(config or Config(), dtype)
+    stack = jax.tree.map(
+        lambda *xs: jnp.stack(xs), *[state_to_jax(scenario, s, jdtype) for s in states]
+    )
+    acts = jax.tree.map(
+        lambda *xs: jnp.stack(xs), *[actions_to_jax(a, jdtype) for a in actions]
+    )
+    out = many(scenario_to_jax(scenario, jdtype), stack, acts)
+    return [
+        state_from_jax(scenario, jax.tree.map(lambda x, i=i: x[i], out))
+        for i in range(len(states))
+    ]

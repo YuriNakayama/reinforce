@@ -10,7 +10,7 @@ import random
 from dataclasses import dataclass
 from typing import Any
 
-from simulate.orbit_wars.python.reference import Move, State
+from simulate.orbit_wars.python.env import Move, State
 
 OFFICIAL_VERSION: str = "1.33.0"
 

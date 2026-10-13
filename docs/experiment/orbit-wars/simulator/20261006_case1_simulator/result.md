@@ -2,9 +2,9 @@
 
 > 実施日: 2026-10-10 / 計画: [plan.md](plan.md)
 > ルールの基準: `kaggle-environments` 1.33.0 / 実行環境: M 系 Mac の CPU（GPU は未計測）
-> 対象外（後回し）: Rust 版（ツールチェーン未導入のため）、GPU での計測、速度の計測
+> 対象外: GPU での計測、速度の計測（Rust 版は 4 章で追加）
 
-> **構成変更（2026-10-11）**: コードは `backend/simulate/orbit_wars/` へ移動した（`python/reference.py`、`kaggle/official.py`、`jax/env.py`、`compare.py`、`parity.py`）。テストは `backend/tests/{unit,e2e}/simulate/orbit_wars/`。比較の CLI は `python -m simulate.orbit_wars.parity`。下表のパスは実施時点のもの。
+> **構成変更（2026-10-11、10-13）**: コードは `backend/simulate/orbit_wars/` へ移動し、各実装の入口を `env.py` にそろえ、関数の形も `reset` / `step` / `step_many` に統一した（`python/env.py`＝参照環境、`jax/env.py`、`rust/env.py`）。ほかに `kaggle/official.py`、`compare.py`、`parity.py`。テストは `backend/tests/{unit,e2e}/simulate/orbit_wars/test_{python,jax,rust}_*.py`。比較の CLI は `python -m simulate.orbit_wars.parity`。下表のパスは実施時点のもの。
 
 ## 1. 作成したもの
 
@@ -57,11 +57,36 @@ seed 0〜99 × 対戦 3 種（starter 同士 / random 同士 / random 対 starte
 - **64 ビット**: 公式とビット単位では一致しない（位置の誤差は最大 2.8e-14、XLA の数学関数が最下位の桁で異なるため。計画書 3.1 の ①）。それでも離散的な値・試合展開・勝敗はすべて一致した。
 - **32 ビット**: 判定の反転は 1 遷移あたり約 0.00075%（13.3 万回中 1 回）。ただし方策が自分の状態を見て動く場合、僅差の対戦では勝敗が変わりうる（starter 同士で 15%）。
 
-## 4. 未実施・次の論点
+## 4. Rust 版と公式の一致（2026-10-11〜12 追加）
+
+`backend/simulate/orbit_wars/rust/`（Cargo クレート。maturin で `orbit_wars_rs` にビルドし、
+依存グループ `orbit-wars-rust` で venv に入れる）。艦隊などのリストは上限なしの可変長、64 ビット。
+Python とは JSON でやり取りし、浮動小数点のビットを保つ。
+
+seed 0〜99 × 対戦 3 種 = 300 試合、遷移 133,328 回（JAX と同じ正解データ）。
+結果の JSON: `data/output/experiment/orbit-wars/simulator/20261006_case1_simulator/rust_f64_seeds0-99.json`
+
+| 比べ方 | Rust（64 ビット） |
+|---|---|
+| 1. 1 ステップずつ（離散的な値のずれ） | **0 / 133,328 回** |
+| 1. 位置の最大誤差 | **0.0（ビット単位で一致）** |
+| 2. 1 試合を通しで（ずれた試合） | **0 / 300 試合**（誤差 0.0） |
+| 3. 勝敗（一致した試合） | **300 / 300** |
+
+ビット単位で一致させるために必要だったこと（どちらもコンパイラの最適化が原因で、最下位の桁が変わった）:
+
+| 原因 | 内容 | 対処 |
+|---|---|---|
+| `x ** 2` の置き換え | LLVM は `pow(x, 2.0)` を `x * x` に置き換える。この Mac の libm の `pow(x, 2)` は、`x * x` と約 0.13% の入力で 1 ulp 違う（200 万件で実測） | 指数を `std::hint::black_box` で包み、実行時に必ず `pow` を呼ぶ |
+| `sin` と `cos` の統合 | LLVM は同じ値の `sin` と `cos` を Darwin では 1 回の `__sincos_stret` にまとめ、結果が最下位の桁で変わる | 引数を `black_box` で包み、別々に呼ぶ |
+
+途中で見つけた窓口側の不具合: シナリオの JSON を `id()` をキーにキャッシュしていたため、破棄されたシナリオの id が次の試合で再利用され、
+前の試合の彗星が渡されることがあった（初回の 100 seed で 47 試合が 50 ターン目にずれた）。シナリオ自体を保持して `is` で照合する方式に直した。
+
+## 5. 未実施・次の論点
 
 | 項目 | 状態 |
 |---|---|
-| Rust 版 | 未着手（ツールチェーン未導入。後回しと判断） |
 | GPU での一致性 | 未計測。CUDA の数学関数は CPU の XLA とも異なるため、RunPod で再計測が必要 |
 | 速度 | 未計測（今回は一致性のみ）。JAX 版は出撃を 1 件ずつ逐次処理しており（2 × 64 回）、速度面の改善余地がある |
 | 「一致」の合格基準 | 32 ビットで勝敗が 5% 変わることを、学習用として許容するかの判断が必要 |

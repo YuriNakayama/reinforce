@@ -60,6 +60,15 @@ cuda = [
     "jax-cuda12-pjrt; sys_platform == 'linux'",
     "nvidia-cudnn-cu12>=9.8,<9.9; sys_platform == 'linux'",
 ]
+# Orbit Wars Rust port (backend/simulate/orbit_wars/rust/, built with maturin).
+# Needs cargo on PATH (rustup):
+#   uv sync --group orbit-wars-rust
+orbit-wars-rust = [
+    "orbit-wars-rs",
+]
+
+[tool.uv.sources]
+orbit-wars-rs = { path = "simulate/orbit_wars/rust", editable = true }
 
 [build-system]
 requires = ["hatchling"]
@@ -74,6 +83,8 @@ packages = [
     "simulate",
     "pipeline",
 ]
+# Rust build output of simulate/<competition>/rust/ stays out of the wheel.
+exclude = ["**/target"]
 
 [tool.ruff]
 exclude = [
