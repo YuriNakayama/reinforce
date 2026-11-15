@@ -1,5 +1,5 @@
 ---
-name: experiment-analysis
+name: rl-experiment-analysis
 description: >
   Run-driven post-mortem skill for finished reinforce RL experiments. Selects
   the analysis target by priority (most recent iter only / last N iters /
@@ -13,16 +13,16 @@ description: >
   Updates `hypotheses.md` only with the **adoption write-back** (matching
   hypothesis checkbox flipped to `- [x]`, verdict note appended, Iteration log
   row updated). The next-iteration decision (deepen / broaden / list-consume)
-  is **not** made here — that belongs to `experiment-plan`. Read-only on code:
+  is **not** made here — that belongs to `rl-experiment-plan`. Read-only on code:
   does NOT re-train, NOT launch RunPod, NOT edit `backend/pipeline/`. Use
-  whenever the user types `/experiment-analysis`, or asks to interpret / dig
+  whenever the user types `/rl-experiment-analysis`, or asks to interpret / dig
   into / discuss / explain a finished experiment result — phrases like
   "学習曲線を分析して", "seed ごとの結果を比較して", "baseline とどこで差が
   ついたか見て", "なぜ seed 2 だけ崩壊したのか調べて", "iter4 の結果を深掘り
   したい", "loss の推移から原因を読み取って", "直近の inconclusive iter まとめて
   分析して" all count. Don't trigger this skill for designing a NEW experiment
-  from scratch (use `experiment-plan` / `experiment-hypothesize`),
-  full-pipeline execution / re-training (use `experiment-execution`),
+  from scratch (use `rl-experiment-plan` / `rl-experiment-hypothesize`),
+  full-pipeline execution / re-training (use `rl-experiment-execution`),
   read-only code review, or plain bug fixes.
 ---
 
@@ -30,7 +30,7 @@ description: >
 
 Run-driven post-mortem. Honors the `hypotheses.md` skip list, selects the analysis target by priority, converts run directories to Markdown via a Python script, has Claude analyze, summarizes + suggests NEXT ACTION, and finally writes back the **verdict** for the analyzed iter to `hypotheses.md`. Raw `metrics.json` never enters Claude's context (the script does the conversion).
 
-**Out of scope**: deciding what the next iteration should be (deepen / broaden / list-consume). That decision lives in `experiment-plan` Step 0.5, which reads this skill's verdict + the recent Iteration log to choose. The NEXT ACTION report from this skill is informational guidance, not a state mutation.
+**Out of scope**: deciding what the next iteration should be (deepen / broaden / list-consume). That decision lives in `rl-experiment-plan` Step 0.5, which reads this skill's verdict + the recent Iteration log to choose. The NEXT ACTION report from this skill is informational guidance, not a state mutation.
 
 ## Skill flow
 
@@ -48,7 +48,7 @@ After confirmation:
 
 If `hypotheses.md` does not exist (one-shot experiments), proceed without skip-list awareness and ask for the baseline run in Phase 2.
 
-If the analyzed iter has no `iterN_result.md` yet, redirect: result writing is `experiment-execution`'s job (Phase 7). Do not write `iterN_analysis.md` without an existing result file.
+If the analyzed iter has no `iterN_result.md` yet, redirect: result writing is `rl-experiment-execution`'s job (Phase 7). Do not write `iterN_analysis.md` without an existing result file.
 
 ### Phase 1.5 — Prioritize the analysis target
 
@@ -79,7 +79,7 @@ data/output/models/<competition>/<family>/case<N>/runs/<run_id>/
 ### Phase 3 — Markdown conversion via Python script
 
 ```bash
-python3 .claude/skills/experiment-analysis/scripts/summarize_runs.py \
+python3 .claude/skills/rl-experiment-analysis/scripts/summarize_runs.py \
   --run <ABS_RUN_DIR_A> --label iter3 \
   [--run <ABS_RUN_DIR_B> --label iter4] \
   [--baseline <ABS_BASELINE_RUN_DIR> --baseline-label gymnasium_reinforce_case1] \
@@ -105,7 +105,7 @@ Write `iterN_analysis.md` next to `iterN_result.md` with the three views, the su
 
 ### Phase 4.5 — Adoption write-back to `hypotheses.md`
 
-Run only when `hypotheses.md` exists. Read → edit → write back. **Only the verdict for the analyzed iter is written.** The next-iteration decision (deepen / broaden / list-consume) is made by `experiment-plan` Step 0.5 when it reads this file later — do not touch `状態:` or append new hypothesis rows here.
+Run only when `hypotheses.md` exists. Read → edit → write back. **Only the verdict for the analyzed iter is written.** The next-iteration decision (deepen / broaden / list-consume) is made by `rl-experiment-plan` Step 0.5 when it reads this file later — do not touch `状態:` or append new hypothesis rows here.
 
 **What to write back**:
 
@@ -113,16 +113,16 @@ Run only when `hypotheses.md` exists. Read → edit → write back. **Only the v
    ```markdown
    - [x] (P1) H3: GAE λ 0.95→0.98 — adopted (iter3: eval return 480±12 vs 410±25, 3 seeds, 全 seed で baseline 超え)
    ```
-2. **Update / replace the iter's row in the Iteration log table** — iter / start / hypothesis# / plan path / run_id / primary metric / verdict / result path / analysis path. (`experiment-execution` Phase 8 already added a provisional row marked `(analysis 未実施)`; replace that row with the final verdict + analysis path.)
+2. **Update / replace the iter's row in the Iteration log table** — iter / start / hypothesis# / plan path / run_id / primary metric / verdict / result path / analysis path. (`rl-experiment-execution` Phase 8 already added a provisional row marked `(analysis 未実施)`; replace that row with the final verdict + analysis path.)
 3. Update **last-updated date** (`最終更新`) to session `currentDate`.
 
-**Out of scope for this skill** (handled by `experiment-plan` Step 0.5 instead):
+**Out of scope for this skill** (handled by `rl-experiment-plan` Step 0.5 instead):
 
 - ❌ Do **not** rewrite `状態:` (no auto `paused` here).
 - ❌ Do **not** append `- [ ] (auto, deep) ...` follow-up hypotheses.
 - ❌ Do **not** count consecutive rejections to trigger broaden.
 
-The `where_to_focus_next` and follow-up suggestions go into `iterN_analysis.md` and Phase 6's NEXT ACTION report — `experiment-plan` reads those when deciding the next iter's mode.
+The `where_to_focus_next` and follow-up suggestions go into `iterN_analysis.md` and Phase 6's NEXT ACTION report — `rl-experiment-plan` reads those when deciding the next iter's mode.
 
 When `hypotheses.md` does not exist, skip Phase 4.5 entirely.
 
@@ -134,7 +134,7 @@ Structured Japanese report to the user (always include the paths to `summary.md`
 - **where_diverged**: divergence step + slope-vs-plateau + up to 3 candidate explanations with evidence
 - **what_helped**: 1–3 findings, marking whether all seeds agree
 - **where_to_focus_next**: seeds / step ranges / metrics to watch
-- **`hypotheses.md` updates**: verdict written for the analyzed iter (checkbox + Iteration log row), in 1 line. The next-iter decision is left to `experiment-plan`.
+- **`hypotheses.md` updates**: verdict written for the analyzed iter (checkbox + Iteration log row), in 1 line. The next-iter decision is left to `rl-experiment-plan`.
 
 ### Phase 6 — NEXT ACTION suggestions
 
@@ -142,8 +142,8 @@ Suggest 2–3 concrete follow-ups, e.g.:
 
 - "10 seed で同一傾向か確認" (increase n on the same case)
 - "seed 2 の 30k–50k step を `metrics.json` から抽出して entropy / grad norm を確認"
-- "次 iter で <仮説に基づく修正> を実装" (→ `/experiment-plan` will pick the mode and may auto-append a deepen hypothesis)
-- "ジャンル全体の筋を見直したい" (→ `/experiment-plan` will detect broaden and recommend `/experiment-hypothesize`)
+- "次 iter で <仮説に基づく修正> を実装" (→ `/rl-experiment-plan` will pick the mode and may auto-append a deepen hypothesis)
+- "ジャンル全体の筋を見直したい" (→ `/rl-experiment-plan` will detect broaden and recommend `/rl-experiment-hypothesize`)
 - "採用候補の重みを canonical にする" (→ `dev/runpod promote <run_id>`, user approval required)
 
 Do not auto-spawn other skills. Suggest by name only.
@@ -194,7 +194,7 @@ Size guard: ≤ 400 lines / ≤ 30 KB; overflow is truncated with a marker line.
 ## Risk gates this skill enforces
 
 - **Honor the `hypotheses.md` skip list.** When `学習曲線分析は実施しない` is set, Phases 2–3 are skipped.
-- **Adoption write-back only.** Update the hypothesis-row checkbox + Iteration log row + `最終更新`. Do **not** touch `状態:`, do **not** append new hypothesis rows. State transitions belong to `experiment-plan` Step 0.5.
+- **Adoption write-back only.** Update the hypothesis-row checkbox + Iteration log row + `最終更新`. Do **not** touch `状態:`, do **not** append new hypothesis rows. State transitions belong to `rl-experiment-plan` Step 0.5.
 - **Fixed-seed eval return is the headline.** Never the training-batch return.
 - **Fewer than 3 seeds → hypotheses, not conclusions.** Always include a confirmation plan.
 - **Never paste raw `metrics.json` into chat.** Always go via the script.
@@ -205,22 +205,22 @@ Size guard: ≤ 400 lines / ≤ 30 KB; overflow is truncated with a marker line.
 
 | User says… | Skill behavior |
 |---|---|
-| `/experiment-analysis` | Phase 1 confirms the case → Phase 1.5 picks "直前 iter のみ" ⭐ → Phases 2–6. |
+| `/rl-experiment-analysis` | Phase 1 confirms the case → Phase 1.5 picks "直前 iter のみ" ⭐ → Phases 2–6. |
 | "baseline とどこで差がついたか見て" | Phase 1.5 = "直前 iter"; Phase 4 weights where_diverged. |
 | "なぜ seed 2 だけ崩壊したのか調べて" | Phase 3 as usual; Phase 4 focuses on the per-seed table and the loss terms around the collapse step. |
 | "iter3 と iter4 を比べて" | Phase 1.5 = specific iters; one script call with two `--run` plus the baseline. |
 | "直近 inconclusive iter まとめて" | Phase 1.5 = "inconclusive のみ"; one script call with all of them. |
 | "学習曲線は要らない、result.md だけで分析して" | Skip mode (Phase 4 only). |
-| "run はあるけど result.md はまだ" | Redirect to `experiment-execution` (Phase 7 writes result.md first). |
+| "run はあるけど result.md はまだ" | Redirect to `rl-experiment-execution` (Phase 7 writes result.md first). |
 
 ## Things to avoid
 
 - Pasting raw `metrics.json` or per-step tables into chat. Use the script.
 - Forgetting Phase 4.5 when `hypotheses.md` exists.
-- Touching `状態:` or appending new hypothesis rows. Those are `experiment-plan` Step 0.5's domain.
+- Touching `状態:` or appending new hypothesis rows. Those are `rl-experiment-plan` Step 0.5's domain.
 - Treating a mean moved by one seed as a general effect.
 - Comparing runs with different env ids or evaluation seeds without saying so.
-- Auto-spawning `/experiment-hypothesize` or `/experiment-plan`.
+- Auto-spawning `/rl-experiment-hypothesize` or `/rl-experiment-plan`.
 - Putting machine-generated artifacts (summary.md, JSON, plots) under `docs/experiment/`. They go under `data/output/experiment/`.
 
 ## Language

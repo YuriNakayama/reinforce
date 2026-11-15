@@ -1,5 +1,5 @@
 ---
-name: experiment-hypothesize
+name: rl-experiment-hypothesize
 description: >
   Hypothesis-list builder for reinforce RL experiments under
   `backend/pipeline/<competition>/<family>/case<N>/` (competition = Kaggle
@@ -10,38 +10,38 @@ description: >
   a structured hearing, and emits
   `docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/hypotheses.md` as a
   checklist together with a skip list (`実施しない検証 / 評価`). The downstream
-  `experiment` (loop driver) treats this `hypotheses.md` as the single source
+  `rl-experiment` (loop driver) treats this `hypotheses.md` as the single source
   of truth. Read-only on code: does NOT implement, NOT push, NOT launch RunPod,
   NOT write `iterN_plan.md`. Use whenever the user types
-  `/experiment-hypothesize`, or asks to enumerate / brainstorm / organize
+  `/rl-experiment-hypothesize`, or asks to enumerate / brainstorm / organize
   hypotheses for a case — phrases like "gymnasium/reinforce/case1 の仮説をリストアップして",
   "GAE や entropy 周りで試すべき仮説を網羅したい", "新しいアルゴリズムの case の
   調査方針を整理したい", "hypotheses.md を作りたい", "サンプル効率を上げる打ち手を
   並べて" all count. Don't trigger this skill for single-iteration planning of
-  one hypothesis (use `experiment-plan`), full-pipeline execution (use
-  `experiment-execution`), result interpretation (use `experiment-analysis`),
-  or multi-iteration loop orchestration (use `experiment`).
+  one hypothesis (use `rl-experiment-plan`), full-pipeline execution (use
+  `rl-experiment-execution`), result interpretation (use `rl-experiment-analysis`),
+  or multi-iteration loop orchestration (use `rl-experiment`).
 ---
 
 # Experiment Hypothesize Skill (reinforce)
 
-Per-case hypothesis-list builder, run **once** per competition / family / case. The single deliverable is `hypotheses.md`. All downstream skills (`experiment-plan` / `experiment-execution` / `experiment-analysis` / `experiment`) consume this file as input.
+Per-case hypothesis-list builder, run **once** per competition / family / case. The single deliverable is `hypotheses.md`. All downstream skills (`rl-experiment-plan` / `rl-experiment-execution` / `rl-experiment-analysis` / `rl-experiment`) consume this file as input.
 
 ## When this skill is in charge
 
-- The user typed `/experiment-hypothesize` (explicit trigger), **or**
+- The user typed `/rl-experiment-hypothesize` (explicit trigger), **or**
 - The user asked, in plain language, for any of:
   - enumerate hypotheses for a given case
   - brainstorm follow-ups around a knob (e.g. GAE λ, entropy coef, replay-buffer size, network width)
   - organize an investigation plan before opening a new case or family
   - draft a `hypotheses.md`
-- The user did **not** ask to plan / implement / run a single hypothesis. Single-shot requests go to `experiment-plan` / `experiment-execution` directly.
+- The user did **not** ask to plan / implement / run a single hypothesis. Single-shot requests go to `rl-experiment-plan` / `rl-experiment-execution` directly.
 
 If `hypotheses.md` already exists for the target case, ask whether to **rebuild / append / read-only display** before proceeding.
 
 ## Scope boundaries (what this skill does NOT do)
 
-- Does not write `iterN_plan.md` or any per-hypothesis plan file. That is `experiment-plan`'s job.
+- Does not write `iterN_plan.md` or any per-hypothesis plan file. That is `rl-experiment-plan`'s job.
 - Does not edit code under `backend/pipeline/`.
 - Does not commit or push.
 - Does not launch RunPod or run any `dev/*` command.
@@ -126,7 +126,7 @@ The training-batch return is never offered as a metric (`学習バッチの retu
 **Q1. Evaluation / analysis skips** (multi-select; "どれもスキップしない" を選んだ場合は他選択を無視して空とする)
 - `どれもスキップしない (default)` — defaults `学習バッチの return は引用しない` / `seed<3 の結果で結論を出さない` のみ自動 ON
 - `10 seed 確認は行わない` — 既定 seed 数での評価のみで採否
-- `学習曲線分析 (experiment-analysis) は実施しない` — result.md の数値だけで採否
+- `学習曲線分析 (rl-experiment-analysis) は実施しない` — result.md の数値だけで採否
 - `wall-clock 比較は行わない` — サンプル効率のみで判断
 - `Other`
 
@@ -198,7 +198,7 @@ Template:
 
 ## Iteration log
 
-(各 iter 完了時に experiment-execution / experiment-analysis が追記)
+(各 iter 完了時に rl-experiment-execution / rl-experiment-analysis が追記)
 
 | iter | 開始 | 仮説# | plan path | run_id | 主要メトリクス | 採否 | result path | analysis path |
 |---|---|---|---|---|---|---|---|---|
@@ -215,9 +215,9 @@ Write directly via `Write`, then report 3–5 lines to the user (in Japanese):
 - written path
 - hypothesis count + priority distribution
 - key skip-list entries
-- next-step suggestion: `/experiment` to consume the list, or `/experiment-plan` for a single iteration
+- next-step suggestion: `/rl-experiment` to consume the list, or `/rl-experiment-plan` for a single iteration
 
-Do not auto-spawn `experiment-plan` / `experiment`. Wait for the user to invoke them.
+Do not auto-spawn `rl-experiment-plan` / `rl-experiment`. Wait for the user to invoke them.
 
 ## Risk gates this skill enforces
 
@@ -232,12 +232,12 @@ Do not auto-spawn `experiment-plan` / `experiment`. Wait for the user to invoke 
 
 | User says… | Skill behavior |
 |---|---|
-| `/experiment-hypothesize gymnasium/reinforce/case1 gae` | Phase 0 skipped (target given). Phase 1 reads case1 + latest run metrics. Phase 2 likely 不要. Phases 3–5 produce 5–10 hypotheses + skip list and write `hypotheses.md`. |
+| `/rl-experiment-hypothesize gymnasium/reinforce/case1 gae` | Phase 0 skipped (target given). Phase 1 reads case1 + latest run metrics. Phase 2 likely 不要. Phases 3–5 produce 5–10 hypotheses + skip list and write `hypotheses.md`. |
 | "gymnasium/reinforce/case3 (DQN) で LunarLander のサンプル効率を上げたい、Rainbow の各要素も参考にして" | Phase 0 confirms gymnasium/reinforce/case3. Phase 2 runs web research on Rainbow ablations. Hypotheses one per component (double / dueling / PER / n-step / noisy / distributional). |
 | "SAC を試す case を新しく切りたい、何から試すか整理して" | Phase 0 `新規 case を切る` → next free `gymnasium/reinforce/case<N>` (a new RL algorithm is a new case, not a new family; competition defaults to `gymnasium`). First hypothesis = establish the baseline; header `baseline: 未確立 (H1 で確立)`. |
 | "orbit_wars でルールベースの bot から始めたい、何を試すか整理して" | Phase 0 `新規 family を切る` (method group changes) → `orbit_wars/rulebase/case1`. First hypothesis = establish the baseline; header `baseline: 未確立 (H1 で確立)`. |
 | "gymnasium/reinforce/case1 の hypotheses.md もう古いから作り直して" | Phase 0 picks `再構築`, backs up the existing file, resets. |
-| "実験プランを書いて" (vague) | Belongs to `experiment-plan`. Redirect. |
+| "実験プランを書いて" (vague) | Belongs to `rl-experiment-plan`. Redirect. |
 
 ## Things to avoid
 
@@ -247,7 +247,7 @@ Do not auto-spawn `experiment-plan` / `experiment`. Wait for the user to invoke 
 - Leaving the skip list without the two project defaults (`学習バッチの return は引用しない`, `seed<3 の結果で結論を出さない`).
 - Hypotheses without a measurable direction on the primary metric ("try a transformer" is not a hypothesis; "replace the MLP with a 2-layer transformer over the last 8 frames — expect eval return +20% on the partially-observable variant" is).
 - Overwriting an existing `hypotheses.md` without user confirmation.
-- Auto-spawning `experiment-plan` or `experiment` after writing the file. Suggest by name only.
+- Auto-spawning `rl-experiment-plan` or `rl-experiment` after writing the file. Suggest by name only.
 
 ## Language
 

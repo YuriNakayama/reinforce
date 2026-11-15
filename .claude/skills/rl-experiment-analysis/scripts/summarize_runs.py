@@ -1,4 +1,4 @@
-"""Summarize RL training runs into a compact Markdown file for experiment-analysis.
+"""Summarize RL training runs into a compact Markdown file for rl-experiment-analysis.
 
 Reads the run-directory contract from `.claude/rules/backend/pipeline.md`:
 

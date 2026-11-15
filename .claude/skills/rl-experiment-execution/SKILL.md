@@ -1,5 +1,5 @@
 ---
-name: experiment-execution
+name: rl-experiment-execution
 description: >
   Execution runner for reinforce RL experiments under
   `backend/pipeline/<competition>/<family>/case<N>/`. Takes a single hypothesis (one line in
@@ -13,15 +13,15 @@ description: >
   baseline) → `iterN_result.md`. Honors the `hypotheses.md` skip list (e.g.
   `10 seed 確認は行わない`, `smoke test (dev/train --smoke) を skip`,
   `RunPod を使わない (local CPU only)` → full local pipeline). Use whenever
-  the user types `/experiment-execution`, or asks to run / execute / iterate /
+  the user types `/rl-experiment-execution`, or asks to run / execute / iterate /
   kick off an experiment, train a new agent, launch a RunPod run, propose a new
   case, or write up an experiment result — even if they don't explicitly say
   "execute", phrases like "gymnasium/reinforce/case1 で GAE λ を試したい", "gymnasium/reinforce/case2 を DQN で作って
   LunarLander で学習させて", "runpod で学習を回して結果まとめて", "新しい case を
   切って学習させたい", "iter5_plan.md に従って実装して回して", "H3 を実行して"
   all count. Don't trigger this skill for hypothesis-only discussion (use
-  `experiment-plan` / `experiment-hypothesize`), interactive result
-  interpretation after a run finishes (use `experiment-analysis`), read-only
+  `rl-experiment-plan` / `rl-experiment-hypothesize`), interactive result
+  interpretation after a run finishes (use `rl-experiment-analysis`), read-only
   code review, or plain bug fixes.
 ---
 
@@ -31,7 +31,7 @@ Drives one hypothesis through plan → implementation → smoke → test → pus
 
 ## When this skill is in charge
 
-- The user typed `/experiment-execution` (explicit trigger), **or**
+- The user typed `/rl-experiment-execution` (explicit trigger), **or**
 - The user asked, in plain language, for any of:
   - launching a new case and training it
   - iterating an existing case and retraining
@@ -62,7 +62,7 @@ Comply with `.claude/rules/docs.md` and `.claude/rules/backend/pipeline.md` (run
 Resolution priority:
 
 1. **Explicit `iterN_plan.md`** — if a plan already exists, hypothesis / scope / metric / skip list are read from the plan; the skill only does minimal confirmation.
-2. **`hypotheses.md` H{n} reference** — e.g. "H3 を実行して" → pull the line from `hypotheses.md`, internally call `experiment-plan` to write `iterN_plan.md`, then continue to Phase 2.
+2. **`hypotheses.md` H{n} reference** — e.g. "H3 を実行して" → pull the line from `hypotheses.md`, internally call `rl-experiment-plan` to write `iterN_plan.md`, then continue to Phase 2.
 3. **Free-text hypothesis** — internally write `iterN_plan.md` first, then continue.
 
 Items to confirm (extract from `iterN_plan.md` / `hypotheses.md`; ask 1–2 questions only if missing):
@@ -89,7 +89,7 @@ If the tree is dirty and a RunPod launch is planned, decide with the user (commi
 
 ### Phase 3 — Confirm or write `iterN_plan.md`
 
-If Phase 1 found no `iterN_plan.md`, run an `experiment-plan`-equivalent flow internally (skip list honored to auto-shorten `## 検証方法`). Otherwise reuse the existing plan.
+If Phase 1 found no `iterN_plan.md`, run an `rl-experiment-plan`-equivalent flow internally (skip list honored to auto-shorten `## 検証方法`). Otherwise reuse the existing plan.
 
 If the user scoped the request to "plan only", stop here.
 
@@ -253,13 +253,13 @@ In order:
 
 ### Phase 8 — Provisional write-back to `hypotheses.md`
 
-Even if `experiment-analysis` will run later, append exactly **one row** to the `hypotheses.md` Iteration log when `iterN_result.md` is finalized:
+Even if `rl-experiment-analysis` will run later, append exactly **one row** to the `hypotheses.md` Iteration log when `iterN_result.md` is finalized:
 
 ```
 | {N} | {start} | H{n} | iterN_plan.md | {run_id} | {eval return mean ± std (n seeds)} | {adopted/rejected/inconclusive} | iterN_result.md | (analysis 未実施) |
 ```
 
-Do **not** flip the hypothesis-row checkbox here (that is `experiment-analysis` Phase 4.5's job). Phase 8 only adds the Iteration log row. A failed run that produced no evaluation gets a row with verdict `失敗`.
+Do **not** flip the hypothesis-row checkbox here (that is `rl-experiment-analysis` Phase 4.5's job). Phase 8 only adds the Iteration log row. A failed run that produced no evaluation gets a row with verdict `失敗`.
 
 Skip Phase 8 entirely when `hypotheses.md` does not exist (one-shot invocation).
 
@@ -270,7 +270,7 @@ Skip Phase 8 entirely when `hypotheses.md` does not exist (one-shot invocation).
 - **Auto-recover always terminates the pod.** Stop alone is insufficient; ensure the pod is terminated and the volume detached so charges stop.
 - **Cancel the Phase 6.5 cron when Phase 7 starts or the user terminates the run.**
 - **Honor the `hypotheses.md` skip list** (10 seed / 学習曲線分析 / smoke / RunPod / auto-recover flags all map to phase short-circuits).
-- **Hypothesis-row checkboxes belong to `experiment-analysis`.** This skill only appends an Iteration log row.
+- **Hypothesis-row checkboxes belong to `rl-experiment-analysis`.** This skill only appends an Iteration log row.
 - **Fewer than 3 seeds → `inconclusive`.** A single-seed curve is a smoke test, not a finding.
 - **Never use the training-batch return as evidence.** Headline = fixed-seed eval return.
 - **Same env id and evaluation seeds as the baseline**, or the comparison is invalid.
@@ -282,7 +282,7 @@ Skip Phase 8 entirely when `hypotheses.md` does not exist (one-shot invocation).
 | User says… | Skill behavior |
 |---|---|
 | "gymnasium/reinforce/case1 で GAE λ を 0.98 にして回して" | Phase 1 (1 question to confirm RunPod vs local) → Phases 2–8 inline. CartPole-scale → likely local CPU. |
-| `/experiment-execution H3` | Phase 1 pulls H3 from `hypotheses.md` → internally write the plan → Phases 2–8. |
+| `/rl-experiment-execution H3` | Phase 1 pulls H3 from `hypotheses.md` → internally write the plan → Phases 2–8. |
 | "gymnasium/reinforce/case2 (DQN) の plan.md だけ先に書いて" | Phases 1–3 only; skip Phases 4 onwards. |
 | "さっきの run xxx の結果を docs にまとめて" | Phase 1 + 7 + 8 only (pull + `dev/evaluate` + result.md + Iteration log row). |
 | "今 RunPod で回ってる run は終わった?" | Phase 6 inline status. |

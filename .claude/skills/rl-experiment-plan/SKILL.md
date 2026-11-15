@@ -1,5 +1,5 @@
 ---
-name: experiment-plan
+name: rl-experiment-plan
 description: >
   Hypothesis-management decision maker and per-iteration `iterN_plan.md`
   writer for reinforce RL experiments under `backend/pipeline/<competition>/<family>/case<N>/`.
@@ -9,7 +9,7 @@ description: >
   previous result invites a follow-up (auto-append a new hypothesis to the
   list and plan it), (c) **broaden** when recent results show the genre is
   poor-fit (set `hypotheses.md` state to `paused` and recommend re-running
-  `experiment-hypothesize` — no plan written this turn). After deciding, for
+  `rl-experiment-hypothesize` — no plan written this turn). After deciding, for
   modes (a) and (b) writes one `iterN_plan.md` under
   `docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/`. Reads existing case
   code (`config.yaml` / `train.py` / `policy.py` / `env.py`) for a reality
@@ -18,15 +18,15 @@ description: >
   plan's 検証方法 section is automatically shortened (e.g. `10 seed 確認は行わ
   ない` → evaluation fixed at the default seed count). Stops at the plan; does
   NOT implement code, push commits, or launch GPU training. Does NOT enumerate
-  the **initial** hypotheses (that is `experiment-hypothesize`'s job). Does NOT
-  do open-ended web research. Use whenever the user types `/experiment-plan`,
+  the **initial** hypotheses (that is `rl-experiment-hypothesize`'s job). Does NOT
+  do open-ended web research. Use whenever the user types `/rl-experiment-plan`,
   asks for a single iteration's plan ("次の iter の plan 作って", "H3 の plan.md
   だけ書いて", "gymnasium/reinforce/case1 で GAE λ を 0.98 に上げる plan を書きたい",
   "gymnasium/reinforce/case3 (DQN) に n-step return を入れる plan.md だけ先に書いて"), or hands a
   1-line hypothesis. Don't trigger this skill for initial hypothesis
-  brainstorming from scratch (use `experiment-hypothesize`), full-pipeline
-  execution including RunPod training (use `experiment-execution`), result
-  interpretation after a run finishes (use `experiment-analysis`), or
+  brainstorming from scratch (use `rl-experiment-hypothesize`), full-pipeline
+  execution including RunPod training (use `rl-experiment-execution`), result
+  interpretation after a run finishes (use `rl-experiment-analysis`), or
   large-scale multi-domain feature planning (use `feature-plan`).
 ---
 
@@ -37,28 +37,28 @@ Owns two responsibilities:
 1. **Hypothesis-management decision** — based on `hypotheses.md` state and the latest `iter*_result.md`, decides one of three modes for the next iteration:
    - **list-consume** — pending hypotheses exist → pick the next by priority
    - **deepen** — no pending hypotheses, but the previous result invites a follow-up → auto-append a new hypothesis to the list, then proceed
-   - **broaden** — recent results show poor genre fit (e.g. 3 consecutive `rejected`) → set `hypotheses.md` `状態:` to `paused`, recommend re-running `experiment-hypothesize`, and **stop without writing a plan**
+   - **broaden** — recent results show poor genre fit (e.g. 3 consecutive `rejected`) → set `hypotheses.md` `状態:` to `paused`, recommend re-running `rl-experiment-hypothesize`, and **stop without writing a plan**
 2. **Per-iteration `iterN_plan.md` writing** — runs only in modes (a) and (b). Honors `hypotheses.md`'s skip list so the `## 検証方法` section is automatically tailored.
 
-Initial enumeration of hypotheses still belongs to `experiment-hypothesize`. Adoption write-back (checkbox + verdict) still belongs to `experiment-analysis`. This skill only **decides what to plan next** and **writes that plan**.
+Initial enumeration of hypotheses still belongs to `rl-experiment-hypothesize`. Adoption write-back (checkbox + verdict) still belongs to `rl-experiment-analysis`. This skill only **decides what to plan next** and **writes that plan**.
 
 ## When this skill is in charge
 
-- The user typed `/experiment-plan` (with or without an inline hypothesis), **or**
+- The user typed `/rl-experiment-plan` (with or without an inline hypothesis), **or**
 - The user asked for a single-iteration plan: e.g. "H3 の plan を書いて" / "次 iter の plan" / "entropy coef 0.02 の plan.md だけ"
-- The `experiment` loop driver invoked this skill at the top of a tick to choose the next iteration's mode and plan.
-- The user did **not** ask for initial hypothesis enumeration (→ `experiment-hypothesize`), execution (→ `experiment-execution`), or analysis (→ `experiment-analysis`).
+- The `rl-experiment` loop driver invoked this skill at the top of a tick to choose the next iteration's mode and plan.
+- The user did **not** ask for initial hypothesis enumeration (→ `rl-experiment-hypothesize`), execution (→ `rl-experiment-execution`), or analysis (→ `rl-experiment-analysis`).
 
-If the request asks to enumerate the **initial** hypothesis list from scratch, or to do open-ended paper research, redirect to `experiment-hypothesize`.
+If the request asks to enumerate the **initial** hypothesis list from scratch, or to do open-ended paper research, redirect to `rl-experiment-hypothesize`.
 
 ## Scope boundaries (what this skill does NOT do)
 
-- Does not enumerate the **initial** hypothesis list (`experiment-hypothesize`'s job). Auto-appending a single follow-up hypothesis in deepen mode is allowed.
+- Does not enumerate the **initial** hypothesis list (`rl-experiment-hypothesize`'s job). Auto-appending a single follow-up hypothesis in deepen mode is allowed.
 - Does not run open-ended web research. Quick spot-checks (one URL the user names) are OK.
 - Does not edit code under `backend/pipeline/`.
 - Does not commit, push, or launch RunPod.
 - Writes at most **one** plan file per invocation (`iterN_plan.md`). In broaden mode, no plan file is written.
-- Adoption write-back (hypothesis-row checkbox + verdict) is `experiment-analysis`'s job. This skill only **adds** a row in deepen mode.
+- Adoption write-back (hypothesis-row checkbox + verdict) is `rl-experiment-analysis`'s job. This skill only **adds** a row in deepen mode.
 
 ## Skill flow
 
@@ -70,7 +70,7 @@ Each invocation returns one of three outcomes (the loop driver / user reads the 
 |---|---|---|---|
 | **list-consume** | pending `- [ ]` hypotheses exist | none | yes (`iterN_plan.md`) |
 | **deepen** | no pending hypotheses, but the most recent verdict is `adopted` or `inconclusive` and `where_to_focus_next` exists | append `- [ ] (auto, deep) H{n+1}: ...` | yes (`iterN_plan.md`) |
-| **broaden** | (a) header `状態:` is `paused`, or (b) the last 3 iters are all `rejected`, or (c) no pending and the latest verdict invites no follow-up | rewrite `状態:` to `paused`; append a comment to Iteration log explaining the trigger | **no** — recommend `/experiment-hypothesize` and stop |
+| **broaden** | (a) header `状態:` is `paused`, or (b) the last 3 iters are all `rejected`, or (c) no pending and the latest verdict invites no follow-up | rewrite `状態:` to `paused`; append a comment to Iteration log explaining the trigger | **no** — recommend `/rl-experiment-hypothesize` and stop |
 
 ### Step 0 — Locate the hypothesis & target directory
 
@@ -78,8 +78,8 @@ Resolve the hypothesis being planned and where the experiment directory lives.
 
 Resolution priority:
 
-1. **Inline argument** — `/experiment-plan gymnasium/reinforce/case1 GAE λ 0.98` → competition/family/case + 1-sentence hypothesis confirmed. A bare `reinforce/case1` (no competition) resolves to competition `gymnasium` unless it names a Kaggle competition's case.
-2. **Reference into hypotheses.md** — `/experiment-plan H3` or "H3 の plan" → search `docs/experiment/<competition>/<family>/...`, take the H3 line from the first matching `hypotheses.md`.
+1. **Inline argument** — `/rl-experiment-plan gymnasium/reinforce/case1 GAE λ 0.98` → competition/family/case + 1-sentence hypothesis confirmed. A bare `reinforce/case1` (no competition) resolves to competition `gymnasium` unless it names a Kaggle competition's case.
+2. **Reference into hypotheses.md** — `/rl-experiment-plan H3` or "H3 の plan" → search `docs/experiment/<competition>/<family>/...`, take the H3 line from the first matching `hypotheses.md`.
 3. **Free-text natural language** — heuristically infer competition / family / case / hypothesis from the overview (competition defaults to `gymnasium` when not a Kaggle competition). If ambiguous, run **at most 1** `AskUserQuestion`.
 
 Target directory:
@@ -91,11 +91,11 @@ Target directory:
 
 ### Step 0.5 — Hypothesis-management decision
 
-**Skip this step entirely** when the invocation already names a specific hypothesis (inline argument like `/experiment-plan gymnasium/reinforce/case1 GAE λ 0.98` or `/experiment-plan H3`). The user has already chosen, so no decision is needed — go to Step 1 with that hypothesis.
+**Skip this step entirely** when the invocation already names a specific hypothesis (inline argument like `/rl-experiment-plan gymnasium/reinforce/case1 GAE λ 0.98` or `/rl-experiment-plan H3`). The user has already chosen, so no decision is needed — go to Step 1 with that hypothesis.
 
 Run this step when:
-- The user invoked `/experiment-plan` without a specific hypothesis, **or**
-- The `experiment` loop driver invoked this skill at the top of a tick.
+- The user invoked `/rl-experiment-plan` without a specific hypothesis, **or**
+- The `rl-experiment` loop driver invoked this skill at the top of a tick.
 
 Inputs to read (no user interaction):
 - `hypotheses.md` for the target case (header state, pending list, Iteration log)
@@ -118,13 +118,13 @@ Side effects of each branch:
 - **list-consume / deepen** → continue to Step 1 with the picked hypothesis. (Deepen also writes the new row to `hypotheses.md` before continuing.)
 - **broaden** → write back to `hypotheses.md`:
   - rewrite header `状態:` to `paused`
-  - append a one-line comment to Iteration log: `# paused: <reason> → /experiment-hypothesize で再構築推奨`
+  - append a one-line comment to Iteration log: `# paused: <reason> → /rl-experiment-hypothesize で再構築推奨`
   - update `最終更新` date
 
   Then **stop without writing a plan file**. Report to the user (in Japanese, ≤ 3 lines):
-  > ジャンル paused: {reason}。`hypotheses.md` の状態を更新しました。次は `/experiment-hypothesize` で仮説リストを再構築してください。
+  > ジャンル paused: {reason}。`hypotheses.md` の状態を更新しました。次は `/rl-experiment-hypothesize` で仮説リストを再構築してください。
 
-  Do **not** auto-spawn `experiment-hypothesize`.
+  Do **not** auto-spawn `rl-experiment-hypothesize`.
 
 If `hypotheses.md` does not exist (one-shot single-hypothesis invocation with no list), skip this step and treat the input as list-consume mode with one synthetic hypothesis.
 
@@ -222,42 +222,42 @@ Report to the user in 3 lines or fewer (in Japanese). Always lead with the chose
 - mode: `list-consume` / `deepen` / `broaden`
 - (list-consume / deepen) written path + hypothesis 1 sentence + scope
 - (deepen) note that a new row was appended to `hypotheses.md`
-- (broaden) reason + recommendation: `/experiment-hypothesize で再構築`
-- next-step suggestion: `/experiment-execution` (when a plan was written) or none (broaden)
+- (broaden) reason + recommendation: `/rl-experiment-hypothesize で再構築`
+- next-step suggestion: `/rl-experiment-execution` (when a plan was written) or none (broaden)
 
-Do not auto-spawn `experiment-execution` or `experiment-hypothesize`.
+Do not auto-spawn `rl-experiment-execution` or `rl-experiment-hypothesize`.
 
 ## Risk gates this skill enforces
 
 - **Apply the decision tree in order.** broaden(paused) → broaden(3 rejected) → list-consume → deepen → broaden(exhausted). Do not skip steps or invent new branches.
 - **Deepen appends only one row per invocation.** Multiple follow-ups in a single tick obscures attribution and inflates the queue.
-- **Broaden never auto-spawns `experiment-hypothesize`.** Only rewrite `状態:` and recommend.
-- **Don't flip existing hypothesis-row checkboxes.** That belongs to `experiment-analysis`. This skill only **adds** a row in deepen mode (and only writes header/state in broaden mode).
+- **Broaden never auto-spawns `rl-experiment-hypothesize`.** Only rewrite `状態:` and recommend.
+- **Don't flip existing hypothesis-row checkboxes.** That belongs to `rl-experiment-analysis`. This skill only **adds** a row in deepen mode (and only writes header/state in broaden mode).
 - **Honor the `hypotheses.md` skip list.** `学習バッチの return は引用しない` and `seed<3 の結果で結論を出さない` are default ON.
 - **Same env id, same evaluation seeds as the baseline.** A plan that changes the env or the eval seed set must say so explicitly and name a new baseline.
 - **Avoid duplicate iter numbers.** Always `ls` existing `iter*_plan.md` and use `max(N)+1`.
 - **Don't perform iteration migration silently.** When renaming an existing `plan.md` to `iter1_plan.md`, surface it in one line first (per `.claude/rules/docs.md`).
-- **Don't run broad web research.** A user-specified single-URL spot-check is OK; broader surveys go to `experiment-hypothesize` / `research-retrieval`.
+- **Don't run broad web research.** A user-specified single-URL spot-check is OK; broader surveys go to `rl-experiment-hypothesize` / `research-retrieval`.
 - **No code edits, commits, or RunPod launches.** Strictly a plan writer (and minimal `hypotheses.md` editor for state / appended row).
 
 ## Common shapes
 
 | User says… | Skill behavior |
 |---|---|
-| `/experiment-plan H3` | Step 0 pulls H3 (inline hypothesis) → Step 0.5 skipped → Step 1 reality check → Step 2 only confirms skip-list overrides → Step 3 writes `iterN_plan.md`. Mode = list-consume. |
-| `/experiment-plan gymnasium/reinforce/case1 で GAE λ 0.98` | Step 0 inline → Step 0.5 skipped → if no `hypotheses.md`, treat as one-shot list-consume and ask metric / seed count / baseline once. |
+| `/rl-experiment-plan H3` | Step 0 pulls H3 (inline hypothesis) → Step 0.5 skipped → Step 1 reality check → Step 2 only confirms skip-list overrides → Step 3 writes `iterN_plan.md`. Mode = list-consume. |
+| `/rl-experiment-plan gymnasium/reinforce/case1 で GAE λ 0.98` | Step 0 inline → Step 0.5 skipped → if no `hypotheses.md`, treat as one-shot list-consume and ask metric / seed count / baseline once. |
 | "次 iter の plan を作って" (no specific hypothesis) | Step 0 confirms case in 1 question → **Step 0.5 picks the mode**. Pending list non-empty → list-consume; empty + adopted/inconclusive last result → deepen (append row); else → broaden (paused). |
-| (loop tick) `experiment` invokes this skill at the top of a tick | Step 0 skipped (case known) → Step 0.5 picks mode → Steps 1–3 if list-consume / deepen, otherwise stop and return broaden. |
+| (loop tick) `rl-experiment` invokes this skill at the top of a tick | Step 0 skipped (case known) → Step 0.5 picks mode → Steps 1–3 if list-consume / deepen, otherwise stop and return broaden. |
 | "gymnasium/reinforce/case3 (DQN) に PER を入れる plan、元論文の設定も確認して" | Step 2 plans a new case (gymnasium/reinforce/case4, DQN + PER). A single-URL spot-check of the named paper is OK; broader surveys are redirected. |
-| "gymnasium/reinforce/case1 の仮説を全部リストアップして" | Initial brainstorming — belongs to `experiment-hypothesize`. Redirect. |
-| "paused になったから幅出しして" | Belongs to `experiment-hypothesize`. Redirect (this skill only **decides** to broaden; it does not enumerate the new list). |
+| "gymnasium/reinforce/case1 の仮説を全部リストアップして" | Initial brainstorming — belongs to `rl-experiment-hypothesize`. Redirect. |
+| "paused になったから幅出しして" | Belongs to `rl-experiment-hypothesize`. Redirect (this skill only **decides** to broaden; it does not enumerate the new list). |
 
 ## Things to avoid
 
 - Skipping Step 0.5 when invoked without an inline hypothesis. The decision must be visible in the report.
 - Appending more than one deepen row per invocation.
-- Auto-spawning `experiment-hypothesize` on broaden. Recommend by name only.
-- Flipping an existing hypothesis-row checkbox (that's `experiment-analysis`'s job).
+- Auto-spawning `rl-experiment-hypothesize` on broaden. Recommend by name only.
+- Flipping an existing hypothesis-row checkbox (that's `rl-experiment-analysis`'s job).
 - Listing multiple hypotheses inside this skill. One invocation = one hypothesis = one plan file (or zero in broaden).
 - Silently overriding `hypotheses.md`'s `主要メトリクス` / `既定 seed 数` / baseline / skip list. Always confirm in Step 2.
 - Asking 5+ questions. Default to ≤ 3 by leaning on stored defaults.
@@ -266,7 +266,7 @@ Do not auto-spawn `experiment-execution` or `experiment-hypothesize`.
 - Running web research inside this skill. Broad surveys belong elsewhere.
 - Embedding implementation code into `iterN_plan.md`. Plans reference paths and outline steps.
 - Adoption thresholds based on the training-batch return or a single seed.
-- Auto-running `experiment-execution`.
+- Auto-running `rl-experiment-execution`.
 
 ## Language
 

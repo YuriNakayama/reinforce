@@ -1,5 +1,5 @@
 {
-  "skill_name": "experiment-execution",
+  "skill_name": "rl-experiment-execution",
   "evals": [
     {
       "id": 1,
