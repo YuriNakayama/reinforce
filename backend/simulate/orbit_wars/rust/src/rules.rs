@@ -209,10 +209,16 @@ pub fn reset(scenario: &Scenario) -> State {
 
 /// One turn: (scenario, state, actions) -> next state. `state` is not modified.
 pub fn step(scenario: &Scenario, state: &State, actions: &[Moves], cfg: &Config) -> State {
-    if state.done {
-        return state.clone();
-    }
     let mut s = state.clone();
+    step_in_place(scenario, &mut s, actions, cfg);
+    s
+}
+
+/// One turn applied to `s` itself (no copy of the state); a no-op once done.
+pub fn step_in_place(scenario: &Scenario, s: &mut State, actions: &[Moves], cfg: &Config) {
+    if s.done {
+        return;
+    }
     let num_agents = s.rewards.len();
 
     // Remove expired comets before fleet launch.
@@ -224,7 +230,7 @@ pub fn step(scenario: &Scenario, state: &State, actions: &[Moves], cfg: &Config)
             }
         }
     }
-    remove_comets(&mut s, &expired);
+    remove_comets(s, &expired);
 
     // Spawn comets from the scenario.
     let step = s.step;
@@ -385,7 +391,7 @@ pub fn step(scenario: &Scenario, state: &State, actions: &[Moves], cfg: &Config)
             p.3 = new.1;
         }
     }
-    remove_comets(&mut s, &expired);
+    remove_comets(s, &expired);
     let mut keep = removed.iter().map(|r| !r);
     s.fleets.retain(|_| keep.next().unwrap_or(true));
 
@@ -474,7 +480,6 @@ pub fn step(scenario: &Scenario, state: &State, actions: &[Moves], cfg: &Config)
     if s.step >= cfg.episode_steps - 1 {
         s.done = true;
     }
-    s
 }
 
 fn set_path(

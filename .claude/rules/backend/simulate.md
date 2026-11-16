@@ -17,6 +17,8 @@ backend/simulate/
     jax/                 JAX port (jit + vmap)
     rust/                Rust port: Cargo crate built with maturin into `orbit_wars_rs`
                          (`uv sync --group orbit-wars-rust`, needs cargo on PATH)
+    bench_policy.py      Benchmark load policy + reference batch (auto-reset order)
+    bench.py             Throughput CLI (`python -m simulate.orbit_wars.bench`)
 ```
 
 - `simulate/<competition>/` imports only itself. Nothing here imports another competition, `backend/src/` or `backend/pipeline/`.

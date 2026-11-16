@@ -328,8 +328,9 @@ def _spawn(s: JaxState, sc: JaxScenario, dtype: Any) -> JaxState:
     # (S, P): spawn s puts comet k at slot spawn_ids[s, k]
     hit = (sc.spawn_ids[:, :, None] == slot[None, None, :]) & due[:, None, None]
     new = hit.any(axis=(0, 1))
-    sp = jnp.argmax(hit.any(axis=1), axis=0)  # spawn index per slot
-    k = jnp.argmax(hit[sp, :, slot], axis=1)  # path index per slot
+    # argmax is int64 under jax_enable_x64; keep the state's int32 dtypes
+    sp = jnp.argmax(hit.any(axis=1), axis=0).astype(jnp.int32)  # spawn index per slot
+    k = jnp.argmax(hit[sp, :, slot], axis=1).astype(jnp.int32)  # path index per slot
     return s._replace(
         p_exists=s.p_exists | new,
         p_owner=jnp.where(new, -1, s.p_owner),
