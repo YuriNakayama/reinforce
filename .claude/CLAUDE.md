@@ -99,7 +99,7 @@ An experiment is reportable when it has **≥ 3 seeds**, a fixed-seed evaluation
 
 ## Secrets
 
-`backend/.env` holds provider API keys (`RUNPOD_KEY`, `VAST_API_KEY`, `KAGGLE_*`) and is gitignored. The DVC bucket name is passed via `REINFORCE_DVC_BUCKET`, never hardcoded. Before any commit, verify no `terraform.tfstate`, `terraform.tfvars`, `.env`, or `data/` contents are staged.
+`.env` holds provider API keys (`RUNPOD_KEY`, `VAST_API_KEY`, `KAGGLE_*`) and is gitignored. The DVC bucket name is passed via `REINFORCE_DVC_BUCKET`, never hardcoded. Before any commit, verify no `terraform.tfstate`, `terraform.tfvars`, `.env`, or `data/` contents are staged.
 
 ## Response Language And Interface
 

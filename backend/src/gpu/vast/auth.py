@@ -1,7 +1,7 @@
 """AWS credentials と VAST_API_KEY のローカル読み込みヘルパ。
 
 AWS は `~/.aws/credentials` の `reinforce` profile を `aws configure get` 経由で読み、
-Vast の API key は `backend/.env` か環境変数から読む。
+Vast の API key は `.env` か環境変数から読む。
 """
 
 from __future__ import annotations
@@ -86,7 +86,7 @@ def load_vast_api_key(
     *,
     env_path: Path | None = None,
 ) -> str:
-    """`backend/.env` または環境変数から VAST_API_KEY を読む。
+    """`.env` または環境変数から VAST_API_KEY を読む。
 
     env file → process env の順に検査し、最初に値があれば返す。
     """
@@ -108,9 +108,9 @@ def load_vast_api_key(
 
 
 def _default_env_path() -> Path:
-    """backend/ 直下の .env を返す。"""
+    """リポジトリ直下 (`.env.example` と同じ階層) の .env を返す。"""
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "pyproject.toml").is_file():
-            return parent / ".env"
+        if (parent / "pyproject.toml").is_file():  # backend/
+            return parent.parent / ".env"
     return Path(".env").resolve()

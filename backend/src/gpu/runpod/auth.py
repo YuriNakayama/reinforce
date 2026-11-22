@@ -40,7 +40,7 @@ def load_runpod_api_key(
     *,
     env_path: Path | None = None,
 ) -> str:
-    """`backend/.env` または環境変数から RunPod API key を読む。
+    """`.env` または環境変数から RunPod API key を読む。
 
     env file → process env の順に、`RUNPOD_API_KEY` / `RUNPOD_KEY` を検査し、
     最初に値があれば返す。
@@ -65,7 +65,7 @@ def load_runpod_api_key(
 
 
 def load_git_pat(*, env_path: Path | None = None) -> str | None:
-    """`backend/.env` または環境変数から GIT_PAT (GitHub Personal Access Token)
+    """`.env` または環境変数から GIT_PAT (GitHub Personal Access Token)
     を読む。Pod 内で `git push origin <branch>` する際の auth に使う。
 
     env file → process env の順に検査。値が無くても例外は投げず None を返す。
@@ -83,9 +83,9 @@ def load_git_pat(*, env_path: Path | None = None) -> str | None:
 
 
 def _default_env_path() -> Path:
-    """backend/ 直下の .env を返す。"""
+    """リポジトリ直下 (`.env.example` と同じ階層) の .env を返す。"""
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "pyproject.toml").is_file():
-            return parent / ".env"
+        if (parent / "pyproject.toml").is_file():  # backend/
+            return parent.parent / ".env"
     return Path(".env").resolve()

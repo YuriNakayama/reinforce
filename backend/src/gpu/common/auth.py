@@ -1,7 +1,7 @@
 """AWS credentials / DVC bucket のローカル読み込みヘルパ。
 
 AWS は `~/.aws/credentials` の `reinforce` profile を `aws configure get` 経由で読む。
-DVC/S3 bucket 名 (`REINFORCE_DVC_BUCKET`) は `backend/.env` → 環境変数の順に読む。
+DVC/S3 bucket 名 (`REINFORCE_DVC_BUCKET`) は `.env` → 環境変数の順に読む。
 bucket 名は AWS account id を含むので hardcode しない (.claude/rules/infra.md)。
 """
 
@@ -84,16 +84,16 @@ def _try_aws_get_region(profile: str) -> str | None:
 
 
 def _default_env_path() -> Path:
-    """backend/ 直下の .env を返す。"""
+    """リポジトリ直下 (`.env.example` と同じ階層) の .env を返す。"""
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "pyproject.toml").is_file():
-            return parent / ".env"
+        if (parent / "pyproject.toml").is_file():  # backend/
+            return parent.parent / ".env"
     return Path(".env").resolve()
 
 
 def load_dvc_bucket(*, env_path: Path | None = None, required: bool = True) -> str:
-    """`REINFORCE_DVC_BUCKET` を `backend/.env` → 環境変数の順に読む。
+    """`REINFORCE_DVC_BUCKET` を `.env` → 環境変数の順に読む。
 
     pod の onstart は S3 marker / artifacts / DVC remote をこの bucket 配下に
     書くので、launch 時に必ず pod env へ渡す。`required=False` なら未設定時に

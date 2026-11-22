@@ -80,7 +80,7 @@ For each issue:
 [CRITICAL] Hardcoded API key
 File: backend/src/gpu/runpod/auth.py:42
 Issue: API key exposed in source code
-Fix: Move to environment variable (backend/.env)
+Fix: Move to environment variable (.env)
 
 api_key = "rpa_abc123"  # ❌ Bad
 api_key = os.environ["RUNPOD_KEY"]  # ✓ Good

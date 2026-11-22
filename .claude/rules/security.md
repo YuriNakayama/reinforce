@@ -24,7 +24,7 @@ NEVER read or modify the following files:
 # NEVER: Hardcoded secrets
 api_key = "sk-ant-xxxxx"
 
-# ALWAYS: Environment variables (loaded from backend/.env, which is gitignored)
+# ALWAYS: Environment variables (loaded from .env, which is gitignored)
 import os
 api_key = os.environ["RUNPOD_KEY"]
 ```

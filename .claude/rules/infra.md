@@ -59,7 +59,7 @@ and uses `aws-actions/configure-aws-credentials@v4` with `role-to-assume: ${{ se
 |---|---|---|
 | `AWS_ROLE_ARN` | future workflows that touch the DVC remote | Role to assume for DVC S3 access |
 
-Provider API keys (`RUNPOD_KEY`, `VAST_API_KEY`, `KAGGLE_USERNAME` / `KAGGLE_KEY`) live in `backend/.env` on the developer machine only; no workflow needs them.
+Provider API keys (`RUNPOD_KEY`, `VAST_API_KEY`, `KAGGLE_USERNAME` / `KAGGLE_KEY`) live in `.env` on the developer machine only; no workflow needs them.
 
 ## Workflow-side conventions
 

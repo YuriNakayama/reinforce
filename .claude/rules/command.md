@@ -55,7 +55,7 @@ paths:
 | `dev/vast ...` | Vast.ai pod lifecycle (train / pull / promote / volume / cost-report). Cheaper spot capacity |
 | `dev/kaggle ...` | Kaggle Notebook GPU (T4×2 / P100, ~30 h/week free). `dataset push` snapshots `backend/` first; `--data-file data/...` ships extra files and restores them at the same relative path in the kernel |
 
-Needs the optional GPU deps: `dev/setup --gpu`. Trainable cases are registered in `backend/src/gpu/runpod/config/cases.py` (key `<competition>_<family>_case<N>[_variant]`); add an entry there before launching a new one. `REINFORCE_DVC_BUCKET` (in `backend/.env` or the shell) is required for any RunPod / Vast launch; `GIT_PAT` is required when the repo is private or when the pod must push run `.dvc` stubs.
+Needs the optional GPU deps: `dev/setup --gpu`. Trainable cases are registered in `backend/src/gpu/runpod/config/cases.py` (key `<competition>_<family>_case<N>[_variant]`); add an entry there before launching a new one. `REINFORCE_DVC_BUCKET` (in `.env` or the shell) is required for any RunPod / Vast launch; `GIT_PAT` is required when the repo is private or when the pod must push run `.dvc` stubs.
 
 **Rent a GPU only when a CPU run has been measured and is too slow**, or when the case is a batched JAX env whose whole point is `vmap` throughput. `case1` of every `<competition>/<family>` runs on a laptop.
 

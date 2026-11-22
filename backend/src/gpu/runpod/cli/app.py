@@ -540,7 +540,7 @@ def train(
     else:
         console.print(
             "[yellow]WARNING:[/] GIT_PAT not set — onstart の git push (.dvc 永続化) "
-            "は skip されます。`backend/.env` に GIT_PAT を追加してください。"
+            "は skip されます。`.env` に GIT_PAT を追加してください。"
         )
     env = build_env_dict(env_dict)
     # 在庫切れ (QueryError "no longer any instances available") に当たることが

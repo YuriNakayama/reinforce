@@ -36,7 +36,7 @@ uv run --directory backend --with pip-audit pip-audit
 ### 2. Manual review by area
 
 #### Secrets (CRITICAL)
-- `backend/.env` holds `RUNPOD_KEY`, `VAST_API_KEY`, `KAGGLE_*`; it must stay gitignored and never be copied into Docker images or Kaggle Datasets unless the dataset is private and the flag is explicit
+- `.env` holds `RUNPOD_KEY`, `VAST_API_KEY`, `KAGGLE_*`; it must stay gitignored and never be copied into Docker images or Kaggle Datasets unless the dataset is private and the flag is explicit
 - `REINFORCE_DVC_BUCKET` is read from the environment — never hardcoded in `.py`, `.sh`, `.tf`, or docs
 - `terraform.tfstate`, `terraform.tfvars`, `.terraform/` are never committed
 - Secrets never printed: check `console.print`, `logging`, `echo` in onstart scripts, and `set -x`

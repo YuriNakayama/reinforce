@@ -1,6 +1,6 @@
 """Kaggle API credentials のローカル読み込みヘルパ。
 
-3 段 fallback (env → backend/.env → ~/.kaggle/kaggle.json) で
+3 段 fallback (env → .env → ~/.kaggle/kaggle.json) で
 ``KAGGLE_USERNAME`` / ``KAGGLE_KEY`` を解決する。
 """
 
@@ -38,7 +38,7 @@ def load_kaggle_creds(
     """KAGGLE_USERNAME と KAGGLE_KEY を 3 段 fallback で解決する。
 
     1. process env (``KAGGLE_USERNAME`` + ``KAGGLE_KEY``)
-    2. ``backend/.env`` (env_path で override 可)
+    2. ``.env`` (env_path で override 可)
     3. ``~/.kaggle/kaggle.json`` (kaggle_json_path で override 可)
 
     どれにも値が無い場合は ``CredentialsError`` を raise する。
@@ -88,9 +88,9 @@ def _from_process_env() -> tuple[str, str]:
 
 
 def _default_env_path() -> Path:
-    """backend/ 直下の .env を返す。"""
+    """リポジトリ直下 (`.env.example` と同じ階層) の .env を返す。"""
     here = Path(__file__).resolve()
     for parent in here.parents:
-        if (parent / "pyproject.toml").is_file():
-            return parent / ".env"
+        if (parent / "pyproject.toml").is_file():  # backend/
+            return parent.parent / ".env"
     return Path(".env").resolve()

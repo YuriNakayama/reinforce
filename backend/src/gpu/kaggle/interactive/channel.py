@@ -39,7 +39,7 @@ from gpu.common.auth import load_dvc_bucket
 
 logger = logging.getLogger(__name__)
 
-# Same bucket as the DVC remote (REINFORCE_DVC_BUCKET from backend/.env or the
+# Same bucket as the DVC remote (REINFORCE_DVC_BUCKET from .env or the
 # environment); "" when unset — pass `--s3-bucket` explicitly in that case.
 DEFAULT_BUCKET = load_dvc_bucket(required=False)
 PREFIX_ROOT = "kaggle_interactive"

@@ -210,7 +210,7 @@ def dataset_push(
     include_dotenv: bool = typer.Option(
         False,
         "--include-dotenv",
-        help="include backend/.env (AWS creds for interactive mode); private dataset only",
+        help="include .env (AWS creds for interactive mode); private dataset only",
     ),
 ) -> None:
     """backend/ を Kaggle Dataset として upload する。"""
@@ -781,7 +781,7 @@ def dev_cmd(
         dataset_version = existing or "latest"
     else:
         work_dir = repo_root / "data" / "tmp" / f"kaggle_dataset_{commit_sha[:7]}"
-        # interactive mode は AWS creds が必要なため backend/.env を同梱する。
+        # interactive mode は AWS creds が必要なため .env を同梱する。
         # private dataset (isPrivate=true) 前提なので、所有者以外には見えない。
         build_snapshot(
             repo_root,
