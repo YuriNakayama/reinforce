@@ -1,7 +1,7 @@
 # Progress marker — write a tiny file to S3 at each step so we can debug
 # without SSH access. AWS env vars are injected by create_pod.
-S3_MARKER_PREFIX="s3://${REINFORCE_DVC_BUCKET}/remote/runpod_progress/<RUN_ID>"
-S3_ARTIFACT_PREFIX="s3://${REINFORCE_DVC_BUCKET}/remote/runpod_artifacts/<RUN_ID>"
+S3_MARKER_PREFIX="s3://${REINFORCE_DVC_BUCKET:-}/remote/runpod_progress/<RUN_ID>"
+S3_ARTIFACT_PREFIX="s3://${REINFORCE_DVC_BUCKET:-}/remote/runpod_artifacts/<RUN_ID>"
 mark() {
   local step="$1"
   local ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"

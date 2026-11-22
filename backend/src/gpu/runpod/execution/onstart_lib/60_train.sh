@@ -69,7 +69,7 @@ echo "[onstart] system sampler pid=${SYSMON_PID} -> ${SYSMON_LOG}"
   # best.* to REINFORCE_BEST_S3_PREFIX whenever the fixed-seed eval improves,
   # so a host preempt mid-training still preserves the latest best. The
   # prefix is a directory-style S3 URI (no trailing filename).
-  BEST_S3_PREFIX="s3://${REINFORCE_DVC_BUCKET}/remote/runpod_artifacts/<RUN_ID>"
+  BEST_S3_PREFIX="s3://${REINFORCE_DVC_BUCKET:-}/remote/runpod_artifacts/<RUN_ID>"
   REINFORCE_RUN_DIR="${RUN_DIR_ABS}" \
     REINFORCE_RUN_ID="<RUN_ID>" \
     REINFORCE_GIT_SHA="<COMMIT_SHA>" \

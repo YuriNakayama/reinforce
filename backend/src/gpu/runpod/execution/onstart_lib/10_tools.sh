@@ -80,3 +80,10 @@ if ! command -v runpodctl >/dev/null 2>&1; then
     || echo "[onstart] runpodctl install failed"
 fi
 
+
+# sshd can fail in 00_prelude on a fresh container (openssh missing before the
+# first apt-get update); retry now that the package lists exist.
+if ! pgrep -x sshd >/dev/null 2>&1; then
+  echo "[onstart] sshd not running after prereqs; retrying start_sshd_early"
+  start_sshd_early
+fi
