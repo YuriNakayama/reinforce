@@ -1,6 +1,6 @@
 # Orbit Wars 高速シミュレータの検証計画
 
-> 作成日: 2026-10-06 / 更新日: 2026-11-22 / 状態: 検証 1 完了、検証 2 は実験 2-1 まで、検証 3・4 は RTX 4090 待ち
+> 作成日: 2026-10-06 / 更新日: 2026-11-22 / 状態: 検証 1〜4 完了
 > 対象: Kaggle [Orbit Wars](https://www.kaggle.com/competitions/orbit-wars/overview)（2026-07-07 終了済み）、2 人戦
 > ルールの基準: `kaggle-environments` 1.33.0 の `orbit_wars`
 > 結果: [99_main_report.md](99_main_report.md)

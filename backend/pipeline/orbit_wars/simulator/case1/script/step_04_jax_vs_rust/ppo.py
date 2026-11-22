@@ -407,8 +407,10 @@ def run_rust(args: argparse.Namespace, h: Hyper) -> list[dict[str, float]]:
             t["env_s"] += f - d
             steps[0].append((pl, gl, *out[:4], rew, done))
         rollouts = []
+        r = None  # drop the previous iteration's rollout before building this one
         for i, seq in enumerate(steps):
             cols = list(zip(*seq, strict=True))
+            seq.clear()  # the per-step device arrays are freed once stacked
             r = Rollout(
                 planets=jnp.stack(cols[0]),
                 globals_=jnp.stack(cols[1]),
@@ -419,11 +421,16 @@ def run_rust(args: argparse.Namespace, h: Hyper) -> list[dict[str, float]]:
                 reward=jnp.asarray(np.stack(cols[6]), F32),
                 done=jnp.asarray(np.stack(cols[7])),
             )
+            del cols
             rollouts.append((r, v_last_fn(net, *jax.device_put(obs[i]))))
-        r = jax.tree.map(
-            lambda *x: jnp.concatenate(x, axis=1), *[x[0] for x in rollouts]
-        )
-        v_last = jnp.concatenate([x[1] for x in rollouts])
+        if len(rollouts) == 1:
+            r, v_last = rollouts[0]
+        else:
+            r = jax.tree.map(
+                lambda *x: jnp.concatenate(x, axis=1), *[x[0] for x in rollouts]
+            )
+            v_last = jnp.concatenate([x[1] for x in rollouts])
+        rollouts.clear()
         _sync((r, v_last))
         t1 = time.perf_counter()
         key, sub = jax.random.split(key)
