@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is gitignored —
+# this repository is public, so never commit real values.
+
+aws_region      = "ap-northeast-1"
+dvc_bucket_name = "reinforce-dvc-REPLACE_WITH_ACCOUNT_ID"
+resource_prefix = "reinforce-dev"
+github_repo     = "REPLACE_WITH_OWNER/reinforce"
+
+# gh api users/<owner> --jq .id  /  gh api repos/<owner>/<repo> --jq .id
+github_owner_id = "REPLACE_ME"
+github_repo_id  = "REPLACE_ME"
+
+# true only if `aws iam list-open-id-connect-providers` shows no
+# token.actions.githubusercontent.com provider in this account
+create_github_oidc_provider = false

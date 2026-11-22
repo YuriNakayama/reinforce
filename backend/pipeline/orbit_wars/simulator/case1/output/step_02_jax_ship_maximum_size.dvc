@@ -1,0 +1,6 @@
+outs:
+- md5: 9ab7262fb21430a2a3d2970cc3832a30.dir
+  size: 31522
+  nfiles: 3
+  hash: md5
+  path: step_02_jax_ship_maximum_size

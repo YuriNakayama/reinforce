@@ -1,0 +1,6 @@
+outs:
+- md5: c50f7c8618fe805ecb9ab78853a8ed0a.dir
+  size: 18984
+  nfiles: 5
+  hash: md5
+  path: step_03_parallel_setting
