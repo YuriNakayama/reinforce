@@ -832,15 +832,16 @@ def dev_cmd(
         "REINFORCE_CASE": case,
         "REINFORCE_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
         "REINFORCE_RUNPOD_MODE": "interactive",
+        # onstart の S3 marker / artifacts / DVC push 先。未設定だと `s3:///...`
+        # になり全 upload が無言で失敗するので通常は launch 前に必須化している。
+        # --no-s3 では空文字で渡す (onstart は `set -u` なので未定義だと落ちる)。
+        "REINFORCE_DVC_BUCKET": dvc_bucket,
     }
     if aws_creds is not None:
         env_dict |= {
             "AWS_ACCESS_KEY_ID": aws_creds.access_key_id,
             "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
             "AWS_DEFAULT_REGION": aws_creds.region,
-            # onstart の S3 marker / artifacts / DVC push 先。未設定だと `s3:///...`
-            # になり全 upload が無言で失敗するので launch 前に必須化している。
-            "REINFORCE_DVC_BUCKET": dvc_bucket,
         }
     git_pat = load_git_pat()
     if git_pat:
