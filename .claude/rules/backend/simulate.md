@@ -48,4 +48,4 @@ A discrete mismatch far from any decision boundary is a bug (fail). A mismatch c
 
 - `backend/tests/unit/simulate/<competition>/` — small rule checks, port vs reference without the official engine.
 - `backend/tests/e2e/simulate/<competition>/` — parity against the official engine (`uv run --with kaggle-environments==<pin> pytest ...`).
-- Results of large parity runs (JSON) go to `data/output/experiment/<competition-slug>/simulator/...`, not to `docs/`.
+- Parity and speed studies are run from a study case (`backend/pipeline/<competition>/simulator/case<N>/`); their result JSON goes to that case's `output/`, not to `docs/`.

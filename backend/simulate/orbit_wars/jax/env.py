@@ -151,8 +151,14 @@ def _spawn_index(scenario: Scenario, ids: list[int], step: int) -> int:
 
 
 def state_to_jax(
-    scenario: Scenario, state: State, dtype: Any = jnp.float64
+    scenario: Scenario,
+    state: State,
+    dtype: Any = jnp.float64,
+    *,
+    f_max: int = F_MAX,
 ) -> JaxState:
+    """Reference state -> arrays with `f_max` fleet slots (the step is shape-driven,
+    so a larger capacity only needs a larger initial state)."""
     p = {k: np.zeros(P_MAX, t) for k, t in _P_FIELDS.items()}
     p["p_comet_spawn"][:] = -1
     for pl in state.planets:
@@ -169,9 +175,9 @@ def state_to_jax(
         for pid in group["planet_ids"]:
             p["p_comet_spawn"][pid] = s
             p["p_comet_k"][pid] = spawn_ids.index(pid)
-    if len(state.fleets) > F_MAX:
-        raise ValueError(f"{len(state.fleets)} fleets > F_MAX ({F_MAX})")
-    f = {k: np.zeros(F_MAX, t) for k, t in _F_FIELDS.items()}
+    if len(state.fleets) > f_max:
+        raise ValueError(f"{len(state.fleets)} fleets > f_max ({f_max})")
+    f = {k: np.zeros(f_max, t) for k, t in _F_FIELDS.items()}
     for j, fl in enumerate(state.fleets):
         f["f_exists"][j] = True
         f["f_id"][j], f["f_owner"][j], f["f_x"][j], f["f_y"][j] = (

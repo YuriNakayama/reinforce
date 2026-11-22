@@ -14,6 +14,7 @@ from simulate.orbit_wars.bench_policy import (  # noqa: E402
     LOAD_LEVELS,
     ReferenceBatch,
     build_pool,
+    game_key,
     load_moves,
 )
 from simulate.orbit_wars.python.env import (  # noqa: E402
@@ -21,6 +22,7 @@ from simulate.orbit_wars.python.env import (  # noqa: E402
     Scenario,
     make_scenario,
 )
+from simulate.orbit_wars.python.env import reset as py_reset  # noqa: E402
 from simulate.orbit_wars.python.env import step as py_step  # noqa: E402
 from simulate.orbit_wars.rust.env import batch_state, make_batch  # noqa: E402
 
@@ -133,3 +135,33 @@ def test_threshold_extremes_match_reference(
         rs.step_load(threshold)
         assert [batch_state(rs, i) for i in range(2)] == ref.states
     assert (ref.totals.fleet_sum == 0) == (threshold == 0)
+
+
+def test_episode_fleet_max_matches_reference(pool: list[Scenario]) -> None:
+    """Per-episode peak fleets (after each turn, before the reset), one entry per
+    finished episode in end order, equal a reference loop with the same resets."""
+    thr = LOAD_LEVELS["high"]
+    rs = make_batch(pool, GAMES, 5, config=SHORT)
+    idx = [i % len(pool) for i in range(GAMES)]
+    states = [py_reset(pool[k]) for k in idx]
+    episode, cursor, peak = [0] * GAMES, GAMES, [0] * GAMES
+    expected: list[int] = []
+    for _ in range(3 * SHORT.episode_steps + 5):
+        rs.step_load(thr)
+        states = [
+            py_step(
+                pool[idx[i]], s, load_moves(s, game_key(5, i, episode[i]), thr), SHORT
+            )
+            for i, s in enumerate(states)
+        ]
+        for i, s in enumerate(states):
+            peak[i] = max(peak[i], len(s.fleets))
+            if s.done:
+                expected.append(peak[i])
+                peak[i] = 0
+                idx[i], cursor = cursor % len(pool), cursor + 1
+                states[i] = py_reset(pool[idx[i]])
+                episode[i] += 1
+    assert len(expected) > GAMES
+    assert rs.take_episode_fleet_max().tolist() == expected
+    assert rs.take_episode_fleet_max().tolist() == []

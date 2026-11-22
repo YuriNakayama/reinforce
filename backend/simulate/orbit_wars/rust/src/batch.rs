@@ -33,6 +33,11 @@ pub struct Batch {
     /// Step games one by one on the calling thread (no rayon hand-off).
     pub sequential: bool,
     pub totals: Totals,
+    /// Most live fleets so far in each slot's current episode.
+    pub episode_fleet_max: Vec<u64>,
+    /// Peak live fleets of every episode finished since the last drain, in
+    /// the order the episodes ended.
+    pub finished_fleet_max: Vec<u64>,
 }
 
 /// Result of one batch step: per slot whether its episode ended this step, and
@@ -74,6 +79,8 @@ impl Batch {
             cfg,
             sequential: false,
             totals: Totals::default(),
+            episode_fleet_max: vec![0; num_games],
+            finished_fleet_max: Vec::new(),
         })
     }
 
@@ -113,10 +120,13 @@ impl Batch {
             let fleets = self.states[i].fleets.len() as u64;
             self.totals.fleet_sum += fleets;
             self.totals.fleet_max = self.totals.fleet_max.max(fleets);
+            self.episode_fleet_max[i] = self.episode_fleet_max[i].max(fleets);
             if !self.states[i].done {
                 continue;
             }
             self.totals.episodes += 1;
+            self.finished_fleet_max.push(self.episode_fleet_max[i]);
+            self.episode_fleet_max[i] = 0;
             out.done[i] = true;
             out.rewards[i * na..(i + 1) * na].copy_from_slice(&self.states[i].rewards);
             let k = self.cursor % self.scenarios.len();

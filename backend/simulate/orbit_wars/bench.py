@@ -2,12 +2,12 @@
 
     # scenario pool (generation is timed and logged)
     python -m simulate.orbit_wars.bench pool --seeds 0:1024 --workers 8 \
-        --out ../data/processed/scenarios/orbit-wars/seeds0-1023.json
+        --out ../data/processed/scenarios/orbit-wars/simulator/case1/seeds0-1023.json
 
     # steps/s per implementation, batch size, threads and fleet load
     python -m simulate.orbit_wars.bench run --impl rust --games 1,64,1024 \
         --threads 1,4,0 --pool <pool.json> \
-        --out ../data/output/benchmark/orbit-wars/rust.json
+        --out pipeline/orbit_wars/simulator/case1/output/<step>/rust.json
     python -m simulate.orbit_wars.bench run --impl jax --dtype f32 --threads 1,0 ...
     python -m simulate.orbit_wars.bench run --impl python --threads 1,8 ...
 
@@ -82,6 +82,7 @@ class Spec:
     repeats: int
     pool_path: str
     seed: int = 0
+    f_max: int = 256  # JAX fleet capacity
 
 
 @dataclass
@@ -102,6 +103,7 @@ class Result:
     overflow_turns: int = 0
     peak_rss_mb: float = 0.0
     device_peak_mb: float | None = None
+    f_max: int | None = None  # JAX fleet capacity
     extra: dict[str, Any] = field(default_factory=dict)
 
 
@@ -163,7 +165,7 @@ def _bench_jax(spec: Spec) -> Result:
 
     from simulate.orbit_wars.jax import batch as jb
 
-    jp = jb.make_pool(load_pool(Path(spec.pool_path)), spec.dtype)
+    jp = jb.make_pool(load_pool(Path(spec.pool_path)), spec.dtype, f_max=spec.f_max)
     carry = jb.init_carry(jp, spec.games, spec.seed)
     thr = jnp.uint32(LOAD_LEVELS[spec.load])
     t0 = time.perf_counter()
@@ -194,7 +196,7 @@ def _bench_jax(spec: Spec) -> Result:
         agg["fleet_max"] = max(agg["fleet_max"], int(totals["fleet_max"]))
         agg["overflow"] += int(totals["overflow"])
     if agg["overflow"]:
-        log.warning("jax: %d game-turns hit F_MAX (parity lost there)", agg["overflow"])
+        log.warning("jax: %d game-turns hit f_max (parity lost there)", agg["overflow"])
     dev = jax.devices()[0]
     stats = dev.memory_stats() if hasattr(dev, "memory_stats") else None
     peak = (stats or {}).get("peak_bytes_in_use")
@@ -208,6 +210,7 @@ def _bench_jax(spec: Spec) -> Result:
         overflow_turns=agg["overflow"],
         peak_rss_mb=_peak_rss_mb(),
         device_peak_mb=peak / 2**20 if peak else None,
+        f_max=spec.f_max,
         extra={
             "device": str(dev),
             "platform": dev.platform,
@@ -418,37 +421,54 @@ def cmd_run(ns: argparse.Namespace) -> None:
         "load_levels": LOAD_LEVELS,
         "results": [],
     }
-    for load in ns.load.split(","):
-        for games in _ints(ns.games):
-            for threads in _ints(ns.threads):
-                spec = Spec(
-                    impl=ns.impl,
-                    dtype=ns.dtype if ns.impl == "jax" else "f64",
-                    games=games,
-                    threads=threads,
-                    load=load,
-                    steps=ns.steps,
-                    warmup=ns.steps if ns.warmup is None else ns.warmup,
-                    repeats=ns.repeats,
-                    pool_path=str(pool_path),
-                )
-                r = run_condition(spec)
-                record["results"].append(asdict(r))
-                out.write_text(json.dumps(record, indent=1))
-                log.info(
-                    "%s/%s load=%s games=%d threads=%d: %.0f steps/s "
-                    "(fleets %.1f, max %d, rss %.0f MB%s)",
-                    r.impl,
-                    r.dtype,
-                    load,
-                    games,
-                    r.threads,
-                    r.steps_per_s,
-                    r.fleets_mean,
-                    r.fleets_max,
-                    r.peak_rss_mb,
-                    f", compile {r.compile_s:.1f}s" if r.compile_s else "",
-                )
+    conditions = [
+        (load, games, threads, f_max)
+        for load in ns.load.split(",")
+        for games in _ints(ns.games)
+        for threads in _ints(ns.threads)
+        for f_max in (_ints(ns.f_max) if ns.impl == "jax" else [256])
+    ]
+    for load, games, threads, f_max in conditions:
+        spec = Spec(
+            impl=ns.impl,
+            dtype=ns.dtype if ns.impl == "jax" else "f64",
+            games=games,
+            threads=threads,
+            load=load,
+            steps=ns.steps,
+            warmup=ns.steps if ns.warmup is None else ns.warmup,
+            repeats=ns.repeats,
+            pool_path=str(pool_path),
+            f_max=f_max,
+        )
+        try:
+            r = run_condition(spec)
+        except Exception as e:  # e.g. device out of memory at a large batch
+            if not ns.keep_going:
+                raise
+            log.warning("failed: %s: %s", spec, e)
+            record["results"].append({**asdict(spec), "error": repr(e)[:2000]})
+            out.write_text(json.dumps(record, indent=1))
+            continue
+        record["results"].append(asdict(r))
+        out.write_text(json.dumps(record, indent=1))
+        log.info(
+            "%s/%s load=%s games=%d threads=%d f_max=%s: %.0f steps/s "
+            "(fleets %.1f, max %d, overflow %d, rss %.0f MB, device %s MB%s)",
+            r.impl,
+            r.dtype,
+            load,
+            games,
+            r.threads,
+            r.f_max,
+            r.steps_per_s,
+            r.fleets_mean,
+            r.fleets_max,
+            r.overflow_turns,
+            r.peak_rss_mb,
+            f"{r.device_peak_mb:.0f}" if r.device_peak_mb else "-",
+            f", compile {r.compile_s:.1f}s" if r.compile_s else "",
+        )
     log.info("wrote %s", out)
 
 
@@ -479,6 +499,12 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--warmup", type=int, default=None, help="untimed turns (default: --steps)"
     )
     r.add_argument("--repeats", type=int, default=5)
+    r.add_argument("--f-max", default="256", help="JAX fleet capacity, comma list")
+    r.add_argument(
+        "--keep-going",
+        action="store_true",
+        help="record a failed condition (e.g. out of memory) and continue",
+    )
     r.add_argument("--pool", required=True)
     r.add_argument("--out", required=True)
     ns = ap.parse_args(argv)

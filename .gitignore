@@ -50,6 +50,14 @@ kaggle.json
 !/data/**/.gitkeep
 !/data/**/.gitignore
 
+# ---------------------------------------------------------------- pipeline case outputs
+# Each case's output/ holds result data; contents are DVC-managed like data/.
+/backend/pipeline/**/case*/output/**
+!/backend/pipeline/**/case*/output/**/
+!/backend/pipeline/**/case*/output/**/*.dvc
+!/backend/pipeline/**/case*/output/**/.gitkeep
+!/backend/pipeline/**/case*/output/**/.gitignore
+
 # ---------------------------------------------------------------- DVC
 /.dvc/tmp
 /.dvc/config.local

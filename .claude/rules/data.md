@@ -26,6 +26,8 @@ data/
 | `mart/` | Curated data read directly during training/evaluation | `mart/offline/case1/{train,val}.parquet` (offline-RL only; online RL has no mart) |
 | `output/` | Pipeline execution results, regenerable | `output/models/<competition>/<family>/<case>/runs/<run_id>/` (checkpoints, metrics.json, eval) / `output/experiment/<competition>/<family>/` (aggregated plots, JSON) / `output/benchmark/<competition>/` (env throughput results) |
 
+Exception: result data of a **study case** (`backend/pipeline/<competition>/<family>/case<N>/output/`) lives next to the case, not under `data/output/`. It follows the same rules — git-ignored except stubs, tracked with `dvc add` per `step_NN_<name>/` directory. Inputs it consumes stay in `data/` (e.g. `processed/scenarios/<competition>/<family>/<case>/`).
+
 ## How to choose a layer
 
 - **Need re-acquisition if lost → `lake/`**

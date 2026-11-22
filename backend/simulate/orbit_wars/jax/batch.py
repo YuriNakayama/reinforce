@@ -17,6 +17,7 @@ import numpy as np
 
 from simulate.orbit_wars.jax.env import (
     DTYPES,
+    F_MAX,
     M_MAX,
     N_PLAYERS,
     P_MAX,
@@ -121,11 +122,16 @@ def enable(dtype: str) -> Any:
     return DTYPES[dtype]
 
 
-def make_pool(scenarios: Sequence[Scenario], dtype: str = "f64") -> Pool:
+def make_pool(
+    scenarios: Sequence[Scenario], dtype: str = "f64", *, f_max: int = F_MAX
+) -> Pool:
+    """Stacked scenarios and reset states; `f_max` sets the fleet capacity."""
     jd = enable(dtype)
     return Pool(
         scenarios=_stack([scenario_to_jax(sc, jd) for sc in scenarios]),
-        initial=_stack([state_to_jax(sc, reset(sc), jd) for sc in scenarios]),
+        initial=_stack(
+            [state_to_jax(sc, reset(sc), jd, f_max=f_max) for sc in scenarios]
+        ),
     )
 
 

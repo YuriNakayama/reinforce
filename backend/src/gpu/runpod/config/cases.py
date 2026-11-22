@@ -57,6 +57,19 @@ CASE_DEFAULTS: dict[str, dict[str, str]] = {
             "backend/pipeline/gymnasium/reinforce/case1/weights/best.eqx"
         ),
     },
+    # orbit_wars/simulator/case1 is a study case (script/report/output, no
+    # train.py): only `dev/runpod dev --no-s3` pods, where the speed-study
+    # scripts are run over SSH. The Rust extension needs cargo, so it is built
+    # on the pod by hand rather than through uv_groups.
+    "orbit_wars_simulator_case1": {
+        "competition": "orbit_wars",
+        "family": "simulator",
+        "train_module": "",
+        "config_arg": "",
+        "preprocess_cmd": "",
+        "uv_groups": "",
+        "canonical_weights": "",
+    },
 }
 
 DEFAULT_CASE = "gymnasium_reinforce_case1_smoke"

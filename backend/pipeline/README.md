@@ -20,4 +20,4 @@ run-directory contract every `train.py` must honour is in
 
 | Competition | Family | Case | Env | Framework | Role / main change |
 |---|---|---|---|---|---|
-| (none yet) | | | | | |
+| orbit_wars | simulator | case1 | Orbit Wars (2 players) | Python / JAX / Rust | Study case: fast simulator that matches the official engine (`report/00_plan.md`) |

@@ -6,12 +6,14 @@
 //! NumPy arrays, and steps run on a rayon pool with the GIL released.
 
 pub mod batch;
+pub mod obs;
 pub mod policy;
 pub mod rules;
 
 #[cfg(feature = "python")]
 mod python {
-    use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadonlyArray4, PyUntypedArrayMethods};
+    use numpy::{IntoPyArray, PyArray1, PyArray2, PyArray3, PyArray4, PyReadonlyArray4, PyUntypedArrayMethods};
+    use rayon::prelude::*;
     use pyo3::exceptions::PyValueError;
     use pyo3::prelude::*;
 
@@ -226,6 +228,49 @@ mod python {
 
         fn reset_stats(&mut self) {
             self.batch.totals = Default::default();
+        }
+
+        /// Peak live fleets of each episode finished since the last call (counted
+        /// after every turn, before the reset), then forget them.
+        fn take_episode_fleet_max<'py>(&mut self, py: Python<'py>) -> Bound<'py, PyArray1<u64>> {
+            std::mem::take(&mut self.batch.finished_fleet_max).into_pyarray(py)
+        }
+
+        /// Both players' observations -> (planets[N, 2, P_OBS, PLANET_FEATURES],
+        /// globals[N, 2, GLOBAL_FEATURES]) float32 (layout in `obs.rs`).
+        #[allow(clippy::type_complexity)]
+        fn observe<'py>(
+            &self,
+            py: Python<'py>,
+        ) -> PyResult<(Bound<'py, PyArray4<f32>>, Bound<'py, PyArray3<f32>>)> {
+            use crate::obs::{observe, GLOBAL_FEATURES as G, PLANET_FEATURES as F, P_OBS as P};
+            let n = self.batch.states.len();
+            let mut planets = vec![0f32; n * 2 * P * F];
+            let mut globals = vec![0f32; n * 2 * G];
+            let (states, pool) = (&self.batch.states, &self.pool);
+            py.detach(|| {
+                pool.install(|| {
+                    planets
+                        .par_chunks_mut(2 * P * F)
+                        .zip(globals.par_chunks_mut(2 * G))
+                        .zip(states.par_iter())
+                        .for_each(|((pl, gl), s)| {
+                            for player in 0..2 {
+                                observe(
+                                    s,
+                                    player as i64,
+                                    &mut pl[player * P * F..(player + 1) * P * F],
+                                    &mut gl[player * G..(player + 1) * G],
+                                );
+                            }
+                        })
+                })
+            });
+            let pl = numpy::ndarray::Array4::from_shape_vec((n, 2, P, F), planets)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            let gl = numpy::ndarray::Array3::from_shape_vec((n, 2, G), globals)
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            Ok((pl.into_pyarray(py), gl.into_pyarray(py)))
         }
 
         /// Live fleets per slot.

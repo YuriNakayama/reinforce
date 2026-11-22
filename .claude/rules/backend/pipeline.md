@@ -24,8 +24,25 @@ backend/pipeline/
 
 - **competition** = the environment's origin. Use the competition's Python name (`orbit_wars`, underscores); `docs/` and `data/` use the Kaggle slug (`orbit-wars`).
 - **family** = the method group: `reinforce` (reinforcement learning), `rulebase` (hand-written rules), `search` (simulator lookahead), `imitation` (learning from replays), `evolution` (evolutionary parameter search). Add a new family directory when the method group changes (reinforce vs rulebase), not when the algorithm or a hyper-parameter changes. The specific algorithm (PPO, DQN, …) is part of a case and is stated in its README / config; switching algorithms within reinforcement learning is a new case.
-- **case** = one concrete, reproducible variant. Cases are append-only: `case1`, `case2`, … A case is the historical record of an experiment, so **do not rewrite an old case in place** once results are recorded in `docs/experiment/` — create the next case instead.
-- `case1` of every `<competition>/<family>` is the **smoke baseline**: smallest env, runs end-to-end on a laptop CPU in under a minute. It exists so that CI and the RunPod onstart have a target that proves the plumbing before any GPU is rented.
+- **case** = one concrete, reproducible variant. Cases are append-only: `case1`, `case2`, … A case is the historical record of an experiment, so **do not rewrite an old case in place** once results are recorded in `docs/experiment/` (or in a study case's `report/`) — create the next case instead.
+- `case1` of every training `<competition>/<family>` is the **smoke baseline**: smallest env, runs end-to-end on a laptop CPU in under a minute. It exists so that CI and the RunPod onstart have a target that proves the plumbing before any GPU is rented.
+
+Studies that are not a training case (e.g. family `simulator`: simulator parity / speed) use a **study case** layout instead. The case is split into *verifications* (検証: one hypothesis → one action) and their *experiments* (実験):
+
+```
+      case<N>/
+        script/step_NN_<name>/   minimal scripts that reproduce verification NN
+                                 (python -m pipeline.<competition>.<family>.case<N>.script.step_NN_<name>.<module>);
+                                 no code shared across steps — duplicate if needed
+        report/00_plan.md        the plan: purpose, verifications (action / trade-off / hypothesis / experiments)
+        report/99_main_report.md all verification results merged
+        report/step_NN_<name>/   reproduction steps and results of verification NN (no run logs)
+        output/step_NN_<name>/   result data needed to check verification NN — DVC-managed, git-ignored
+```
+
+- A study case's plan and results live in its `report/`, not in `docs/experiment/`.
+- Inputs shared by steps (e.g. scenario pools) stay in `data/` under the same competition / family / case path (`data/processed/scenarios/orbit-wars/simulator/case1/`).
+- Tests for `script/` go under `backend/tests/` like any other pipeline code.
 
 ## Run directory contract
 

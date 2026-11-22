@@ -1,6 +1,6 @@
 # reinforce: Reinforcement Learning Research
 
-Research repository for **reinforcement learning (RL)**. The goal is to survey algorithms (policy-gradient, value-based, actor-critic, model-based), reproduce them on small environments, and measure what actually moves the learning curve — sample efficiency, wall-clock, stability across seeds. There is no competition deadline and no leaderboard; the deliverable is a **reproducible experiment record** under `docs/experiment/` backed by DVC-tracked artifacts.
+Research repository for **reinforcement learning (RL)**. The goal is to survey algorithms (policy-gradient, value-based, actor-critic, model-based), reproduce them on small environments, and measure what actually moves the learning curve — sample efficiency, wall-clock, stability across seeds. There is no competition deadline and no leaderboard; the deliverable is a **reproducible experiment record** under `docs/experiment/` (study cases such as simulator work: the case's own `report/`) backed by DVC-tracked artifacts.
 
 Environments come from two sources:
 
@@ -81,7 +81,7 @@ docs/
 
 ## What counts as a result
 
-An experiment is reportable when it has **≥ 3 seeds**, a fixed-seed evaluation curve, and the wall-clock / hardware it ran on. A single-seed reward curve is a smoke test, not a finding. Adopt / reject decisions are recorded in the case's `hypotheses.md` and the `docs/experiment/` result file.
+An experiment is reportable when it has **≥ 3 seeds**, a fixed-seed evaluation curve, and the wall-clock / hardware it ran on. A single-seed reward curve is a smoke test, not a finding. Adopt / reject decisions are recorded in the case's `hypotheses.md` and the `docs/experiment/` result file (study cases: `report/99_main_report.md`).
 
 ## Rules
 

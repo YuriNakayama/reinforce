@@ -717,6 +717,14 @@ def dev_cmd(
             "interactive 用途は import 検査だけで十分なことが多い"
         ),
     ),
+    no_s3: bool = typer.Option(
+        False,
+        "--no-s3",
+        help=(
+            "S3 (REINFORCE_DVC_BUCKET / AWS 認証) なしで起動する。onstart の S3 marker / "
+            "artifact upload は行われず、成果物は `dev/runpod sync --pull` で取得する"
+        ),
+    ),
 ) -> None:
     """Launch an interactive RunPod pod for development / debugging.
 
@@ -741,9 +749,9 @@ def dev_cmd(
     branch = _git_current_branch()
 
     try:
-        aws_creds = load_aws_creds(profile=aws_profile)
+        aws_creds = None if no_s3 else load_aws_creds(profile=aws_profile)
         runpod_api_key = load_runpod_api_key()
-        dvc_bucket = load_dvc_bucket()
+        dvc_bucket = "" if no_s3 else load_dvc_bucket()
     except CredentialsError as exc:
         console.print(f"[red]credentials error:[/] {exc}")
         raise typer.Exit(code=2) from exc
@@ -817,13 +825,7 @@ def dev_cmd(
     snapshot_json = json.dumps(chosen.to_snapshot())
     snapshot_b64 = base64.b64encode(snapshot_json.encode("utf-8")).decode("ascii")
     env_dict: dict[str, str] = {
-        "AWS_ACCESS_KEY_ID": aws_creds.access_key_id,
-        "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
-        "AWS_DEFAULT_REGION": aws_creds.region,
         "RUNPOD_API_KEY": runpod_api_key,
-        # onstart の S3 marker / artifacts / DVC push 先。未設定だと `s3:///...`
-        # になり全 upload が無言で失敗するので launch 前に必須化している。
-        "REINFORCE_DVC_BUCKET": dvc_bucket,
         "REINFORCE_RUN_ID": run_id,
         "REINFORCE_GIT_SHA": commit_sha,
         "REINFORCE_GIT_BRANCH": branch,
@@ -831,6 +833,15 @@ def dev_cmd(
         "REINFORCE_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
         "REINFORCE_RUNPOD_MODE": "interactive",
     }
+    if aws_creds is not None:
+        env_dict |= {
+            "AWS_ACCESS_KEY_ID": aws_creds.access_key_id,
+            "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
+            "AWS_DEFAULT_REGION": aws_creds.region,
+            # onstart の S3 marker / artifacts / DVC push 先。未設定だと `s3:///...`
+            # になり全 upload が無言で失敗するので launch 前に必須化している。
+            "REINFORCE_DVC_BUCKET": dvc_bucket,
+        }
     git_pat = load_git_pat()
     if git_pat:
         env_dict["GIT_PAT"] = git_pat
