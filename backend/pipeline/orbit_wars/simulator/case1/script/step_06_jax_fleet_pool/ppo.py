@@ -22,8 +22,9 @@ reported with its breakdown:
   policy_s  the policy re-run alone on the accepted rollout (as step 04)
   update_s  PPO update
   compile_s compilations of new shapes (not part of the iteration time)
-GPU memory: the device's peak bytes in use over the whole run (start with
-`XLA_PYTHON_CLIENT_PREALLOCATE=false`).
+GPU memory: the device allocator's peak bytes in use, over the whole run and
+after the first rollout (before any update), so the environment's share is
+visible apart from the update's workspace.
 
 The policy, PPO, seeds (scenario i in slot i, PRNGKey(0) for sampling,
 PRNGKey(1) for the weights) are the same in every implementation, so the two
@@ -498,6 +499,7 @@ def run_jax(
     rows: list[dict[str, Any]] = []
     fleets_trace: list[int] = []
     fleets_trace_first: list[int] = []
+    rollout_peak: float | None = None
     totals = {"chunks": 0, "overflowed_chunks": 0, "attempts": 0, "max_capacity": base}
     for it in range(args.iters + 1):
         net = eqx.combine(params, static)
@@ -551,6 +553,8 @@ def run_jax(
         roll = cat(chunks)
         _sync(roll)
         t1 = time.perf_counter()
+        if it == 0:
+            rollout_peak = peak_memory_mb()
         compile_in_iter = comp.seconds - comp_before
         v_last = v_last_fn(net, *impl.obs_fn(carry.env))
         key, sub = jax.random.split(key)
@@ -589,6 +593,7 @@ def run_jax(
             {k_: round(v, 3) if isinstance(v, float) else v for k_, v in row.items()},
         )
     extra = {
+        "rollout_peak_memory_mb": rollout_peak,
         "compile_s": comp.seconds,
         "base_capacity": base,
         **totals,
@@ -645,6 +650,7 @@ def run_rust(
     v_last_fn = eqx.filter_jit(last_value)
     rows: list[dict[str, Any]] = []
     fleets_trace: list[int] = []
+    rollout_peak: float | None = None
     obs = env.observe()
     for it in range(args.iters + 1):
         tm = dict.fromkeys(("env_s", "h2d_s", "policy_s", "d2h_s"), 0.0)
@@ -685,6 +691,8 @@ def run_rust(
         v_last = v_last_fn(net, *jax.device_put(obs))
         _sync((r, v_last))
         t1 = time.perf_counter()
+        if it == 0:
+            rollout_peak = peak_memory_mb()
         key, sub = jax.random.split(key)
         net, opt_state, loss = update(net, opt_state, r, v_last, sub)
         _sync((net, loss))
@@ -700,7 +708,10 @@ def run_rust(
             rows.append(row)
             fleets_trace.extend(live_iter)
         logger.info("rust iter %d: %s", it, {k_: round(v, 3) for k_, v in row.items()})
-    return rows, {"fleets_per_turn": fleets_trace}
+    return rows, {
+        "rollout_peak_memory_mb": rollout_peak,
+        "fleets_per_turn": fleets_trace,
+    }
 
 
 def main() -> None:
