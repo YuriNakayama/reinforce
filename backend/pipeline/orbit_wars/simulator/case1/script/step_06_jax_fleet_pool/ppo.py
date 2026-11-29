@@ -485,8 +485,27 @@ def run_jax(
     )
     v_last_fn = eqx.filter_jit(last_value)
     comp = Compiled()
-    cat_fn = jax.jit(
-        lambda xs: jax.tree.map(lambda *x: jnp.concatenate(x, axis=0), *xs)
+    # One rollout buffer for the whole run, allocated before anything else
+    # grows, and written chunk by chunk in place: concatenating fresh chunk
+    # outputs fragments the GPU arena so badly that the PPO update's ~15 GiB
+    # workspace finds no contiguous block at 4,096 games.
+    shapes = jax.eval_shape(
+        lambda p_, t_, c_, k_: make_chunk(impl.step_fn, impl.obs_fn)(
+            p_, static, t_, c_, k_, args.rollout
+        )[1],
+        params,
+        t,
+        carry,
+        key,
+    )
+    buf = jax.tree.map(lambda x: jnp.zeros(x.shape, x.dtype), shapes)
+    write_fn = jax.jit(
+        lambda b, ch, off: jax.tree.map(
+            lambda x, y: jax.lax.dynamic_update_slice_in_dim(x, y, off, axis=0),
+            b,
+            ch,
+        ),
+        donate_argnums=0,
     )
 
     def cap_of(env: Any) -> int:
@@ -503,13 +522,12 @@ def run_jax(
     totals = {"chunks": 0, "overflowed_chunks": 0, "attempts": 0, "max_capacity": base}
     for it in range(args.iters + 1):
         net = eqx.combine(params, static)
-        chunks: list[Rollout] = []
         acc_s = rerun_s = 0.0
         ovf_chunks = attempts = 0
         live_iter: list[int] = []
         comp_before = comp.seconds
         t0 = time.perf_counter()
-        for _ in range(n_chunks):
+        for ci in range(n_chunks):
             clear = aot("clear", clear_fn, carry.env)
             start = carry._replace(env=clear(carry.env))
             cap = cap_of(start.env)
@@ -534,7 +552,11 @@ def run_jax(
             if cap > cap_of(carry.env):
                 ovf_chunks += 1
             carry, key = c2, k2
-            chunks.append(r)
+            write = comp.get(("write",), write_fn, buf, r, jnp.int32(0))
+            b_ = time.perf_counter()
+            buf = write(buf, r, jnp.int32(ci * args.chunk))
+            del r, c2
+            acc_s += time.perf_counter() - b_
             live_iter.extend(np.asarray(live).tolist())
             # back to the base size (or the smallest tier that holds the live fleets)
             need_exe = aot("need", need_fn, carry.env)
@@ -549,10 +571,8 @@ def run_jax(
                 _sync(carry)
                 rerun_s += time.perf_counter() - b_
             totals["max_capacity"] = max(totals["max_capacity"], cap)
-        cat = comp.get(("cat", cap_of(carry.env) * 0, len(chunks)), cat_fn, chunks)
-        roll = cat(chunks)
+        roll = buf
         _sync(roll)
-        del chunks, r, c2  # free the chunk buffers before the update
         t1 = time.perf_counter()
         if it == 0:
             rollout_peak = peak_memory_mb()
