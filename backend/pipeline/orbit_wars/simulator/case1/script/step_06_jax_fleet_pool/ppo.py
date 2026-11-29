@@ -659,6 +659,7 @@ def run_rust(
         t0 = time.perf_counter()
         for _ in range(args.rollout):
             a = time.perf_counter()
+            obs_np = obs
             pl, gl = _sync(jax.device_put(obs))
             b = time.perf_counter()
             key, sub = jax.random.split(key)
@@ -673,13 +674,24 @@ def run_rust(
             tm["policy_s"] += c - b
             tm["d2h_s"] += d - c
             tm["env_s"] += f - d
-            steps.append((pl, gl, *out[:4], rew, done))
+            if args.host_rollout:  # keep the observations on the host (NumPy)
+                steps.append((obs_np[0], obs_np[1], *out[:4], rew, done))
+            else:
+                steps.append((pl, gl, *out[:4], rew, done))
             live_iter.append(int(env.fleet_counts().sum()))
         cols = list(zip(*steps, strict=True))
         steps.clear()
+        if args.host_rollout:
+            a = time.perf_counter()
+            planets_d, globals_d = _sync(
+                jax.device_put((np.stack(cols[0]), np.stack(cols[1])))
+            )
+            tm["h2d_s"] += time.perf_counter() - a
+        else:
+            planets_d, globals_d = jnp.stack(cols[0]), jnp.stack(cols[1])
         r = Rollout(
-            planets=jnp.stack(cols[0]),
-            globals_=jnp.stack(cols[1]),
+            planets=planets_d,
+            globals_=globals_d,
             target=jnp.stack(cols[2]),
             frac=jnp.stack(cols[3]),
             logp=jnp.stack(cols[4]),
@@ -726,6 +738,12 @@ def main() -> None:
     parser.add_argument("--mean-peak", type=float, default=761.0)
     parser.add_argument("--margin", type=float, default=1.3)
     parser.add_argument("--threads", type=int, default=16, help="rust threads")
+    parser.add_argument(
+        "--host-rollout",
+        action="store_true",
+        help="rust: keep per-turn observations on the host and send the rollout "
+        "once (avoids GPU memory fragmentation at 4,096 games)",
+    )
     parser.add_argument("--rollout", type=int, default=128)
     parser.add_argument("--epochs", type=int, default=Hyper.epochs)
     parser.add_argument("--minibatch", type=int, default=Hyper.minibatch)
@@ -767,6 +785,7 @@ def main() -> None:
         "pool_frac": args.pool_frac if args.impl == "jax_pool" else None,
         "pool_full": s_full,
         "threads": args.threads if args.impl == "rust" else None,
+        "host_rollout": args.host_rollout if args.impl == "rust" else None,
         "rollout": args.rollout,
         "hyper": h.__dict__,
         "params": num_params(Policy(jax.random.PRNGKey(1))),
