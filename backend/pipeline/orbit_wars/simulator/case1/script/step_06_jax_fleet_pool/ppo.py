@@ -552,6 +552,7 @@ def run_jax(
         cat = comp.get(("cat", cap_of(carry.env) * 0, len(chunks)), cat_fn, chunks)
         roll = cat(chunks)
         _sync(roll)
+        del chunks, r, c2  # free the chunk buffers before the update
         t1 = time.perf_counter()
         if it == 0:
             rollout_peak = peak_memory_mb()
