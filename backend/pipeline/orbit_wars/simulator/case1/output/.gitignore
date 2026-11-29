@@ -1,3 +1,6 @@
 /step_01_jax_float32
 /step_02_jax_ship_maximum_size
 /step_03_parallel_setting
+/step_04_jax_vs_rust
+/step_05_rust_vs_official
+/step_06_jax_fleet_pool

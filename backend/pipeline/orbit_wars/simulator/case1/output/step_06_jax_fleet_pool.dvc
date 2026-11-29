@@ -1,0 +1,6 @@
+outs:
+- md5: 37b2ea7a8f6f8b3feff5134e545cdc5f.dir
+  size: 2370477
+  nfiles: 68
+  hash: md5
+  path: step_06_jax_fleet_pool

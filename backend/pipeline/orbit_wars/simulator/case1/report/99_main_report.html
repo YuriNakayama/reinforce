@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbit Wars シミュレータ検証</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f3f0; --surface-1:#fcfcfb; --border:#e2e0da;
+  --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#8a8984;
+  --grid:#e8e6e1; --axis:#b9b7b0;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100;
+  --good:#1a7f37; --bad:#c4312f; --ref:#8a8984;
+}
+@media (prefers-color-scheme:dark){
+  :root:where(:not([data-theme="light"])){
+    color-scheme:dark;
+    --bg:#111110; --surface-1:#1a1a19; --border:#2e2e2c;
+    --text-primary:#f0efec; --text-secondary:#c3c2b7; --text-muted:#8f8e88;
+    --grid:#2a2a28; --axis:#4a4a46;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+    --good:#3fb950; --bad:#f06a68; --ref:#8f8e88;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111110; --surface-1:#1a1a19; --border:#2e2e2c;
+  --text-primary:#f0efec; --text-secondary:#c3c2b7; --text-muted:#8f8e88;
+  --grid:#2a2a28; --axis:#4a4a46;
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500;
+  --good:#3fb950; --bad:#f06a68; --ref:#8f8e88;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:1080px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:26px;margin:0 0 4px}
+h2{font-size:19px;margin:44px 0 4px}
+.sub{color:var(--text-secondary);margin:0 0 14px;font-size:13.5px}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+@media (max-width:520px){.g2{grid-template-columns:1fr}}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px 18px}
+.card h3{font-size:15px;margin:0 0 2px}
+.card .note{color:var(--text-secondary);font-size:13px;margin:6px 0 0}
+.verdict{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;margin:4px 8px 4px 0}
+.verdict.t{color:var(--good)} .verdict.f{color:var(--bad)}
+.verdict::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor}
+.kpi{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;margin:4px 0 0}
+.kpi small{font-size:13px;color:var(--text-secondary);font-weight:400}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--text-secondary);margin:6px 0 2px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend i.box{height:10px;width:10px;border-radius:2px}
+.frame{background:var(--surface-1);border:1px dashed var(--border);border-radius:8px;padding:8px 14px;font-size:13.5px;color:var(--text-secondary);margin:14px 0 0}
+svg{display:block;width:100%;max-width:680px;height:auto;overflow:visible}
+svg text{font-size:11px;fill:var(--text-secondary);font-variant-numeric:tabular-nums}
+svg .ax{fill:var(--text-primary);font-size:11.5px;font-weight:600}
+svg .lbl{fill:var(--text-primary);font-size:11px}
+svg .mut{fill:var(--text-muted);font-size:10px}
+.tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);
+  border-radius:6px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:none;z-index:9;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--border);padding:5px 8px;text-align:left}
+th{color:var(--text-secondary);font-weight:600}
+.pre,.out{display:grid;gap:10px;margin:8px 0 12px;font-size:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.out{margin-top:16px}
+.pre>div{border-left:3px solid var(--border);padding:2px 0 2px 12px}
+.out>div{background:var(--surface-1);border:1px solid var(--border);border-left:3px solid var(--s1);border-radius:6px;padding:10px 14px}
+.out>div:last-child{border-left-color:var(--s3)}
+.pre dt,.out dt{font-size:12px;font-weight:600;color:var(--text-secondary)}
+.pre dd,.out dd{margin:2px 0 0}
+td.ok{color:var(--good);font-weight:600}
+.card .out{grid-template-columns:1fr;gap:8px;margin:12px 0 0;font-size:13px}
+.card .out>div{padding:7px 11px}
+</style>
+</head>
+<body>
+<main>
+<h1>Orbit Wars 高速シミュレータの検証結果</h1>
+<p class="sub">backend/pipeline/orbit_wars/simulator/case1 ・ RunPod RTX 4090（24 GB、CPU 上限 13.6）・計測用方策の標準負荷 ・ 2026-11-22（検証 1〜4）/ 2026-11-30（検証 5・6）</p>
+
+<div class="frame">観点: <b>1 時間あたりに何試合できるか</b>（試合/時）と、<b>GPU メモリをどれだけ占有するか</b>（MB）のトレードオフ。試合/時 = steps/s × 3,600 ÷ 1 試合の平均ターン数（計測で終わった試合の平均 約 498 ターン）。</div>
+
+<div class="grid g4" style="margin-top:16px">
+  <div class="card"><h3>検証 1: JAX 32 ビット</h3><span class="verdict f">偽</span>
+    <div class="kpi">285<small> / 300 試合で勝敗一致</small></div>
+    <p class="note">→ 64 ビットで使う。GPU での速さの差は未測定</p></div>
+  <div class="card"><h3>検証 2: 艦隊の枠</h3><span class="verdict t">真</span>
+    <div class="kpi">464 万<small> 試合/時・GPU 2 GB</small></div>
+    <p class="note">→ 枠 256 固定（512 なら 249 万・3.7 GB）</p></div>
+  <div class="card"><h3>検証 3: 並列の設定</h3><span class="verdict t">JAX 真</span><span class="verdict f">Rust 偽</span>
+    <div class="kpi">32,768<small> 並列で頭打ち</small></div>
+    <p class="note">→ JAX 464 万/時、Rust 16 スレッドで 370 万/時</p></div>
+  <div class="card"><h3>検証 4: JAX vs Rust</h3><span class="verdict t">真</span>
+    <div class="kpi">13.7 万<small> 試合/時（PPO 込み）</small></div>
+    <p class="note">→ Rust の 1.28 倍。JAX を採用</p></div>
+  <div class="card"><h3>検証 5: Rust と公式</h3><span class="verdict t">真</span>
+    <div class="kpi">0<small> / 198,778 遷移でずれ</small></div>
+    <p class="note">→ 9 種類のエージェント・最大 21,327 隻まで公式とビット単位で一致</p></div>
+  <div class="card"><h3>検証 6: 上限なしの JAX</h3><span class="verdict t">真</span>
+    <div class="kpi">7.22 秒<small> / PPO 1 回（Rust＋JAX 8.79 秒）</small></div>
+    <p class="note">→ 艦隊プールの JAX を採用。公式とずれ 0、4,096 並列で 18.24 GB</p></div>
+</div>
+
+<h2>検証 1: JAX を 32 ビットで使うか</h2>
+<dl class="pre"><div><dt>目的</dt><dd>32 ビットで試合数と GPU メモリを稼いでも、勝敗と試合経過が公式と変わらないかを確かめ、使う精度を決める。</dd></div><div><dt>検証概要</dt><dd>JAX の 64 / 32 ビットと Rust の 64 ビットを、公式と 300 試合で比べた（1 ステップずつ・1 試合通し・勝敗）。速さは Mac の CPU で 1 試合ずつ流した参考値のみ。</dd></div></dl>
+<div class="grid g2">
+  <div class="card"><h3>公式と勝敗が一致した試合数</h3><div id="c1"></div></div>
+  <div class="card"><h3>1 時間あたりの試合数（参考値）</h3><div id="c1b"></div>
+    <p class="note">Mac M2 Max の CPU で、公式と突き合わせながら 1 試合ずつ 300 試合を流した所要時間から換算。並列なし。RTX 4090 での速さと GPU メモリは測っていない</p></div>
+</div>
+<dl class="out"><div><dt>結果</dt><dd>64 ビットは全試合で一致し、32 ビットは 15 試合で勝敗が変わった。Mac の参考値では 32 ビットは 852 試合/時で、64 ビット（808）より 5% 速いだけ。GPU での比較は未測定。</dd></div><div><dt>インサイト</dt><dd>勝敗が変わる以上、32 ビットで試合数やメモリを稼ぐ選択肢はない。RTX 4090 で 64 ビットがどれだけ遅くなるかの実測は残っている。</dd></div></dl>
+
+<h2>検証 2: JAX の艦隊の枠</h2>
+<dl class="pre"><div><dt>目的</dt><dd>枠を広げると溢れによる公式とのずれは減るが、1 試合あたりの GPU メモリが増え、1 時間あたりの試合数が減る。この兼ね合いから枠を決める。</dd></div><div><dt>検証概要</dt><dd>方策ごとの 1 試合の最大艦隊数とルール上の上限を調べた。RTX 4090 で枠 256 / 512 / 1,024 ごとに並列数を変え、試合数/時と GPU メモリを測った。</dd></div></dl>
+<div class="grid g2">
+  <div class="card"><h3>1 試合の最大艦隊数</h3><div id="c2a"></div>
+    <p class="note">破線 = 枠 256。公式エージェントは最大 119。艦隊数を最大にする方策では 2 万を超え、どの固定枠でも溢れる</p></div>
+  <div class="card"><h3>GPU メモリと試合数/時のトレードオフ</h3>
+    <div class="legend" id="l2b"></div><div id="c2b"></div>
+    <p class="note">各点は並列の試合数（1,024〜65,536）。◎ は頭打ちの 32,768 並列</p></div>
+</div>
+<dl class="out"><div><dt>結果</dt><dd>公式エージェントは最大 119 隻で枠 256 に収まる。32,768 並列で、枠 256 は 2 GB・464 万試合/時、512 は 3.7 GB・249 万、1,024 は 7.2 GB・127 万。枠は 256 に固定。</dd></div><div><dt>インサイト</dt><dd>枠を 2 倍にするとメモリは 2 倍、試合数はほぼ半分になる。24 GB に対しメモリは余るため、制約は試合数。溢れた試合だけ Rust で計算し直すほうが得。</dd></div></dl>
+
+<h2>検証 3: 並列の設定</h2>
+<dl class="pre"><div><dt>目的</dt><dd>並列を増やすと試合数/時は増えるが資源を使う（JAX は GPU メモリ、Rust は CPU）。どこで止めるかを決める。</dd></div><div><dt>検証概要</dt><dd>RTX 4090 で JAX の並列試合数ごとの試合数/時と GPU メモリを、Pod の CPU で Rust のスレッド数 × 並列試合数ごとの試合数/時を測った。</dd></div></dl>
+<div class="grid g2">
+  <div class="card"><h3>JAX: 並列の試合数と試合数/時</h3><div class="legend" id="l3a"></div><div id="c3a"></div>
+    <p class="note">点の下の数値は GPU メモリのピーク</p></div>
+  <div class="card"><h3>Rust: スレッド数と試合数/時</h3><div class="legend" id="l3b"></div><div id="c3b"></div>
+    <p class="note">GPU メモリは使わない（CPU のメモリは約 260 MB）</p></div>
+</div>
+<dl class="out"><div><dt>結果</dt><dd>JAX は 32,768 並列（枠 256 で 2 GB）で 464 万試合/時の頭打ち。それ以上はメモリだけ増えて遅くなる。Rust は 16 スレッドで 370 万試合/時が最大。</dd></div><div><dt>インサイト</dt><dd>JAX は GPU メモリの 1 割弱で頭打ちになり、残りは方策や学習に回せる。Rust は Pod の CPU 上限 13.6 で決まり、見かけの 128 コアは使えない。</dd></div></dl>
+
+<h2>検証 4: JAX と Rust のどちらを採用するか</h2>
+<dl class="pre"><div><dt>目的</dt><dd>環境と方策を GPU にまとめる JAX と、CPU と GPU を分ける Rust のどちらが、学習込みで 1 時間に多くの試合をこなせるかを決める。</dd></div><div><dt>検証概要</dt><dd>CUDA 上の JAX が公式と一致するかを確かめ、PPO（ロールアウト 128 ターン＋更新 2 エポック）で試合数/時と時間の内訳を両方式で測った。</dd></div></dl>
+<div class="grid g2">
+  <div class="card"><h3>PPO 込みの 1 時間あたりの試合数</h3><div id="c4a"></div>
+    <p class="note">GPU メモリは 4,096 並列までは 24 GB に収まり、16,384 並列はどの構成もメモリ不足。Rust＋JAX（並列）は 4,096 でメモリ不足</p></div>
+  <div class="card"><h3>1 回の時間の内訳</h3><div class="legend" id="l4b"></div><div id="c4b"></div></div>
+</div>
+<div class="card" style="margin-top:16px"><h3>3 パターンの一致度と速度（RTX 4090、PPO 込み）</h3>
+<div style="overflow-x:auto"><table class="cmp">
+<tr><th>パターン</th><th>実行場所</th><th>公式との一致</th><th>1 回の時間<br>1,024 / 4,096 並列</th><th>1 回の内訳（1,024 並列）</th><th>GPU 使用率<br>1,024 / 4,096</th><th>GPU メモリ</th></tr>
+<tr><td><b>JAX</b></td><td>環境: GPU（枠 512）<br>方策・更新: GPU</td>
+<td><span class="verdict f">不一致</span><br>艦隊が枠 512 を超え、溢れた出撃が捨てられた。Pod の計測では溢れを記録していない。Mac で同じ初期の方策を 64 試合 × 1,100 ターン動かした再現では、終わった 169 試合のうち 91%（154 試合）が溢れた（最初に溢れたターンの中央値 149）。枠 4,096 では、1 試合の最大艦隊数が平均 761・最大 1,085 で、94% の試合が 512 を超えた（結果データ: output/step_04_jax_vs_rust/ppo_fleets.json）</td>
+<td>6.9 秒 / 34.4 秒</td><td>ロールアウト 1.6 秒（環境 0.75・方策 0.85）＋ 更新 5.3 秒</td><td>46% / 79%</td><td>未記録。16,384 並列で 24 GB を超えた</td></tr>
+<tr><td><b>Rust ＋ JAX（順次）</b></td><td>環境: CPU（Rust、16 スレッド）<br>方策・更新: GPU</td>
+<td><span class="verdict t">おそらく一致</span>（未検証）<br>Rust は艦隊数に上限がなく、公式とビット単位で一致する。ただし確かめたのは艦隊が最大 259 隻までの試合で、約 1,000 隻の試合は公式と突き合わせていない</td>
+<td>8.9 秒 / 42.1 秒</td><td>ロールアウト 3.6 秒（環境 2.4・方策 1.0・転送 0.2）＋ 更新 5.3 秒</td><td>48% / 70%</td><td>未記録。16,384 並列で 24 GB を超えた</td></tr>
+<tr><td><b>Rust ＋ JAX（並列）</b></td><td>環境: CPU（Rust、半分ずつ・各 8 スレッド）<br>方策・更新: GPU</td>
+<td><span class="verdict t">おそらく一致</span>（未検証）<br>環境は順次と同じ Rust</td>
+<td>11.7 秒 / メモリ不足で動かず</td><td>ロールアウト 6.4 秒（環境と方策が重なるため内訳は測れない）＋ 更新 5.3 秒</td><td>41% / –</td><td>未記録。4,096 並列で 24 GB を超えた</td></tr>
+</table></div>
+<p class="note">1 回 = 並列数の試合を 128 ターン進め（2 人とも同じ方策、約 89 万パラメータ）、PPO を 2 エポック学習する（ミニバッチ 16,384）。時間は、コンパイル込みの初回を除いた 5 回の中央値。更新は 3 パターンとも同じコードで、GPU 上で動く。GPU 使用率は nvidia-smi の utilization.gpu を 0.5 秒ごとに読んだ平均で、GPU が何かを計算していた時間の割合を示す（演算器がどれだけ埋まっていたかではない）。公式と一致した状態での JAX の速さは未測定。</p></div>
+<dl class="out"><div><dt>結果</dt><dd>JAX は公式と完全に一致。PPO 込みでは JAX が 13.7 万試合/時（1,024 並列）で Rust の 1.28 倍。16,384 並列はどちらも GPU メモリ 24 GB を超えた。</dd></div><div><dt>インサイト</dt><dd>学習込みでは環境だけの約 1/30 の試合数になり、6〜8 割を更新が占める。並列数の上限は環境ではなく学習側の GPU メモリで決まる。</dd></div></dl>
+
+<h2>検証 5: Rust は公式と一致するか（エージェント別）</h2>
+<dl class="pre"><div><dt>目的</dt><dd>検証 4 の Rust＋JAX が公式と厳密に一致していたかを確かめ、どのような試合でどの程度ずれるかを明らかにする。これまで公式と比べたのは最大 259 隻の試合まで。</dd></div><div><dt>検証概要</dt><dd>9 種類のエージェントで Rust の試合を作り、同じ行動列を公式（kaggle_environments 1.33.0）で再生して、1 ステップずつ・1 試合を通しで・勝敗の 3 通りで比べた（Mac、6 プロセス）。</dd></div></dl>
+<div class="card"><h3>エージェントごとの結果</h3><div style="overflow-x:auto"><table>
+<tr><th>エージェント（自分 vs 相手）</th><th>試合数</th><th>最大艦隊数</th><th>1 人 1 ターンの出撃命令（最大）</th><th>ずれた試合</th><th>ずれた遷移</th><th>勝敗の不一致</th><th>公式の再生（秒 / 試合）</th></tr>
+<tr><td>starter vs starter</td><td>64</td><td>102</td><td>34</td><td class="ok">0</td><td class="ok">0 / 29,996</td><td class="ok">0</td><td>0.78</td></tr><tr><td>計測用の方策・少ない</td><td>64</td><td>13</td><td>4</td><td class="ok">0</td><td class="ok">0 / 31,637</td><td class="ok">0</td><td>0.59</td></tr><tr><td>計測用の方策・標準</td><td>64</td><td>89</td><td>10</td><td class="ok">0</td><td class="ok">0 / 25,226</td><td class="ok">0</td><td>0.71</td></tr><tr><td>計測用の方策・多い</td><td>64</td><td>222</td><td>16</td><td class="ok">0</td><td class="ok">0 / 21,156</td><td class="ok">0</td><td>0.72</td></tr><tr><td>PPO 初期の重み</td><td>64</td><td>1,071</td><td>44</td><td class="ok">0</td><td class="ok">0 / 21,170</td><td class="ok">0</td><td>2.40</td></tr><tr><td>PPO 学習途中</td><td>64</td><td>1,151</td><td>43</td><td class="ok">0</td><td class="ok">0 / 22,819</td><td class="ok">0</td><td>2.68</td></tr><tr><td>艦隊数最大化 vs 何もしない</td><td>32</td><td>18,420</td><td>13,992</td><td class="ok">0</td><td class="ok">0 / 15,858</td><td class="ok">0</td><td>6.98</td></tr><tr><td>艦隊数最大化 vs starter</td><td>32</td><td>5,271</td><td>3,055</td><td class="ok">0</td><td class="ok">0 / 14,948</td><td class="ok">0</td><td>2.80</td></tr><tr><td>艦隊数最大化 vs 自分自身</td><td>32</td><td>20,088</td><td>7,725</td><td class="ok">0</td><td class="ok">0 / 15,968</td><td class="ok">0</td><td>7.50</td></tr><tr><td>21,327 隻の試合（seed 67、実験 5-1）</td><td>1</td><td>21,327</td><td>16,163</td><td class="ok">0</td><td class="ok">0 / 499</td><td class="ok">0</td><td>17.0（1 プロセス）</td></tr>
+</table></div>
+<p class="note">ずれた遷移 = 公式の状態と行動から Rust で 1 ステップ進めた結果が公式と違った遷移。ずれた試合 = 行動列を初期状態から通しで再生して 1 ターンでも違った試合。小数の誤差も全遷移で 0（ビット単位で一致）。再生時間は 6 プロセス同時の値。</p></div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h3>エージェントごとの最大艦隊数と比べた遷移</h3><div id="c5a"></div>
+    <p class="note">右の数値は 公式とずれた遷移 / 比べた遷移。横軸は対数</p>
+    <dl class="out"><div><dt>結果</dt><dd>最大 13 隻から 20,088 隻まで、どのエージェントでもずれは 0。PPO の約 1,000 隻の試合も含め、198,778 遷移が公式とビット単位で一致した。</dd></div><div><dt>インサイト</dt><dd>検証 4 の Rust＋JAX は公式と一致する条件での速さだった。以後、Rust は公式と同じ結果を出す比較相手として使える。</dd></div></dl></div>
+  <div class="card"><h3>艦隊数の区間ごとの比べた遷移</h3><div id="c5b"></div>
+    <p class="note">区間は遷移の前後の艦隊数の大きいほう。横軸は対数</p>
+    <dl class="out"><div><dt>結果</dt><dd>4,096 隻以上の遷移 2,782 回を含め、どの区間もずれ 0。比べた遷移の 8 割は 255 隻以下だが、1,024 隻以上も 5,175 遷移ある。</dd></div><div><dt>インサイト</dt><dd>艦隊が多いときだけ通る処理にも不具合は見つからなかった。公式と比べた艦隊数の範囲が 259 隻から 21,327 隻まで広がった。</dd></div></dl></div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h3>公式で 1 試合を再生する時間</h3><div id="c5c"></div>
+    <p class="note">Mac M2 Max、6 プロセス同時。横軸は対数</p>
+    <dl class="out"><div><dt>結果</dt><dd>1 試合あたり 0.6〜7.5 秒。艦隊数最大化の試合が最も長いが、21,327 隻の試合でも 1 プロセスで 17〜21 秒。480 試合の比較は約 5 分で終わった。</dd></div><div><dt>インサイト</dt><dd>公式を正解として直接使っても十分速い。今後の実装の確認も、Rust を代わりに使わず公式と直接比べられる。</dd></div></dl></div>
+</div>
+
+<h2>検証 6: 上限なしで常に公式と一致する JAX</h2>
+<dl class="pre"><div><dt>目的</dt><dd>艦隊数の上限（21,327 隻）まで公式とずれない JAX を作り、PPO の 1 回の時間と GPU メモリで Rust＋JAX と比べ、学習に使う実装を決める。</dd></div><div><dt>検証概要</dt><dd>艦隊と出撃命令を全試合で 1 つのプールに入れ、ロールアウトを K ターンずつ進める。溢れた区間はプールを 2 倍にしてやり直し、次の区間で元の大きさに戻す。公式との一致と、RTX 4090 での速さ・メモリを測った。</dd></div></dl>
+<div class="card"><h3>比べた実装</h3><div style="overflow-x:auto"><table>
+<tr><th>実装</th><th>艦隊の持ち方（1,024 並列）</th><th>溢れたとき</th></tr>
+<tr><td><b>Rust＋JAX（順次）</b></td><td>試合ごとに上限なし（Vec）。方策と更新は GPU</td><td>溢れない（検証 5 で公式と一致）</td></tr>
+<tr><td><b>JAX・試合ごとの枠</b></td><td>試合ごとに 2,048（約 210 万枠）</td><td>その区間を全試合 2 倍の枠でやり直す（vmap では全試合が同じ形）。PPO では溢れなかった</td></tr>
+<tr><td><b>JAX・プール S</b></td><td>全試合で共有。S = 761 × 試合数 × 1.3（約 101 万枠）</td><td rowspan="4">その区間だけ、溢れなくなるまで 2 倍ずつ大きくしてやり直す。次の区間は元の大きさ（生きている艦隊が入りきらないときは、それが入る最小の 2 の累乗倍）に戻す</td></tr>
+<tr><td><b>JAX・プール S/2</b></td><td>約 51 万枠</td></tr>
+<tr><td><b>JAX・プール S/4</b></td><td>約 25 万枠</td></tr>
+<tr><td><b>JAX・プール S/8</b></td><td>約 13 万枠</td></tr>
+</table></div><p class="note">シナリオ・乱数・初期の重みは全実装で同じ。JAX の 5 構成は毎ターンの艦隊数（全試合の合計、1,024 並列で 33〜65 万隻）が完全に一致し、同じ試合を計算している。</p></div>
+
+<div class="card" style="margin-top:16px"><h3>公式との一致（実験 6-2、プールの JAX）</h3><div style="overflow-x:auto"><table>
+<tr><th>エージェント</th><th>試合数</th><th>最大艦隊数</th><th>最終的なプールの枠</th><th>ずれた試合</th><th>勝敗の不一致</th><th>小数の最大誤差</th></tr>
+<tr><td>艦隊数最大化 vs 何もしない</td><td>32</td><td>18,420</td><td>65,536</td><td class="ok">0</td><td class="ok">0</td><td>5.0e-13</td></tr><tr><td>艦隊数最大化 vs starter</td><td>32</td><td>5,271</td><td>8,192</td><td class="ok">0</td><td class="ok">0</td><td>3.4e-13</td></tr><tr><td>艦隊数最大化 vs 自分自身</td><td>32</td><td>20,088</td><td>65,536</td><td class="ok">0</td><td class="ok">0</td><td>3.8e-13</td></tr><tr><td>21,327 隻の試合（seed 67）</td><td>1</td><td>21,327</td><td>32,768</td><td class="ok">0</td><td class="ok">0</td><td>2.1e-13</td></tr><tr><td>starter vs starter</td><td>64</td><td>102</td><td>1,024</td><td class="ok">0</td><td class="ok">0</td><td>4.0e-13</td></tr><tr><td>計測用の方策・少ない</td><td>64</td><td>13</td><td>1,024</td><td class="ok">0</td><td class="ok">0</td><td>3.6e-13</td></tr><tr><td>計測用の方策・標準</td><td>64</td><td>89</td><td>1,024</td><td class="ok">0</td><td class="ok">0</td><td>4.7e-13</td></tr><tr><td>計測用の方策・多い</td><td>64</td><td>222</td><td>2,048</td><td class="ok">0</td><td class="ok">0</td><td>6.4e-13</td></tr><tr><td>PPO 初期の重み</td><td>64</td><td>1,071</td><td>8,192</td><td class="ok">0</td><td class="ok">0</td><td>1.1e-12</td></tr><tr><td>PPO 学習途中</td><td>64</td><td>1,151</td><td>8,192</td><td class="ok">0</td><td class="ok">0</td><td>9.1e-13</td></tr>
+</table></div>
+<p class="note">検証 5 で記録した行動列を、プール（8 試合ずつ、艦隊数最大化は 4 試合ずつ）と公式に流して毎ターン比べた。プールは 1,024 枠から始め、溢れたらそのターンを 2 倍の枠でやり直した。計 481 試合・199,277 ターン。</p>
+<dl class="out"><div><dt>結果</dt><dd>481 試合・199,277 ターンで離散値のずれ 0、勝敗もすべて一致。21,327 隻の試合と、1 ターン 1 万件超の出撃命令もプールで扱えた。</dd></div><div><dt>インサイト</dt><dd>プールは枠が溢れてもやり直すので、艦隊数がいくつでも公式と一致する。プールの大きさは一致に影響せず、速さとメモリだけを決める。</dd></div></dl></div>
+
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h3>PPO の 1 回の時間の内訳（1,024 並列、K＝32）</h3><div class="legend" id="l6a"></div><div id="c6a"></div>
+    <p class="note">1 回 = 1,024 試合 × 128 ターンのロールアウト＋PPO 2 エポック。コンパイルを除く 5 回の中央値。RTX 4090</p>
+    <dl class="out"><div><dt>結果</dt><dd>プール S は 7.22 秒で、Rust＋JAX（8.79 秒）の 1.22 倍、試合ごとの枠（8.01 秒）の 1.11 倍速い。環境は 2.27＋転送 0.32 → 1.03 秒。</dd></div><div><dt>インサイト</dt><dd>差は環境の部分だけで、Rust の 2.5 倍速い。更新 5.3 秒は全構成で同じなので、1 回の時間では差が薄まる。プールを小さくしても、やり直しで相殺されて速くならない。</dd></div></dl></div>
+  <div class="card"><h3>PPO の 1 回の時間の内訳（4,096 並列）</h3><div class="legend" id="l6b"></div><div id="c6b"></div>
+    <p class="note">Rust＋JAX は観測をホストに置く形（毎ターン GPU に置くとメモリ不足）。プール S/2〜S/8 の K＝128 はメモリ不足</p>
+    <dl class="out"><div><dt>結果</dt><dd>プール S は 28.20 秒で、Rust＋JAX（33.93 秒）の 1.20 倍速い。環境は 8.35＋転送 0.95 → 3.97 秒。小さいプールはやり直しが 0.7〜1.3 秒増えて遅い。</dd></div><div><dt>インサイト</dt><dd>並列を増やしても速さの差は保たれる。4,096 並列では溢れの頻度が上がり、プールを小さくする利点はない。</dd></div></dl></div>
+</div>
+<div class="grid g2" style="margin-top:16px">
+  <div class="card"><h3>GPU メモリと 1 回の時間（1,024 並列、K＝32）</h3><div id="c6c"></div>
+    <p class="note">横軸は最初のロールアウト後・更新前の GPU メモリ（環境とロールアウトの保存の分）。更新を含む全体のピークはどれも約 14.7 GB（Rust＋JAX は 16.2 GB）。GB は 2^30 バイト。左下ほどよい</p>
+    <dl class="out"><div><dt>結果</dt><dd>ロールアウト後のメモリは、試合ごとの枠 1.80 GB に対しプール S は 1.58 GB。Rust＋JAX は環境を GPU に置かないので 1.28 GB と最も少ない。</dd></div><div><dt>インサイト</dt><dd>全体のピークは PPO の更新の作業領域（約 14 GB）が決め、環境の差は数百 MB にとどまる。並列数の上限を決めるのは環境ではなく更新である。</dd></div></dl></div>
+  <div class="card"><h3>区間の長さ K ごとの、環境＋やり直しの時間（1,024 並列）</h3><div class="legend" id="l6d"></div><div id="c6d"></div>
+    <p class="note">左の小さい文字は K＝32 で溢れた区間の数</p>
+    <dl class="out"><div><dt>結果</dt><dd>溢れないプール S と試合ごとの枠では K による差はほぼない。溢れるプール（S/2〜S/8）では K＝128 で 2.4 秒と、K＝16〜32 の 1.0〜1.2 秒の約 2 倍になる。</dd></div><div><dt>インサイト</dt><dd>K は溢れるときだけ効く。K＝16〜32 にしておけば、溢れても 1 区間分のやり直しで済む。プール S と K＝32 を既定にする。</dd></div></dl></div>
+</div>
+<div class="card" style="margin-top:16px"><h3>4,096 並列での比較</h3><div style="overflow-x:auto"><table>
+<tr><th>実装</th><th>1 回の時間</th><th>試合/時</th><th>GPU メモリ（ピーク / ロールアウト後）</th></tr>
+<tr><td>Rust＋JAX（順次、観測をホストに保持）</td><td>33.93 秒</td><td>11.2 万</td><td>17.80 / 4.96 GB</td></tr>
+<tr><td>JAX・試合ごとの枠 2,048（K＝32）</td><td>30.62 秒</td><td>12.4 万</td><td>18.91 / 7.13 GB</td></tr>
+<tr><td><b>JAX・プール S（K＝32）</b></td><td><b>28.20 秒</b></td><td>13.4 万</td><td>18.24 / 6.21 GB</td></tr>
+<tr><td>JAX・プール S/2（K＝16）</td><td>28.38 秒</td><td>13.4 万</td><td>18.25 / 5.61 GB</td></tr>
+<tr><td>JAX・プール S/2〜S/8（K＝128）</td><td colspan="3">メモリ不足（128 ターン分をプール 2 倍でやり直すあいだに、更新の作業領域が確保できない）</td></tr>
+</table></div><p class="note">試合/時 = 試合数 × 128 ターン × 3,600 ÷ 1 回の時間 ÷ 498 ターン。</p></div>
+<dl class="out"><div><dt>結果</dt><dd>艦隊プールの JAX は 21,327 隻まで公式と一致し、PPO の 1 回は Rust＋JAX より 1.2 倍速く、4,096 並列でも 18.2 GB に収まった。仮説は真。</dd></div><div><dt>インサイト</dt><dd>学習には JAX・プール S（K＝32）を採用する。これ以上速くするには、全体の 6〜7 割を占める PPO の更新を短くする必要がある。</dd></div></dl>
+
+<h2>残った論点</h2>
+<div class="card"><table>
+<tr><th>論点</th><th>内容</th></tr>
+<tr><td>32 ビットの GPU での速さ</td><td>RTX 4090 での 32 / 64 ビットの試合数/時と GPU メモリは未測定</td></tr>
+<tr><td>溢れた試合の再計算</td><td>検証 6 で、艦隊プール＋溢れた区間を 2 倍のプールでやり直す形で実装（Rust での再計算は不要に）</td></tr>
+<tr><td>学習込みの GPU メモリ</td><td>検証 6 で記録。ピークは PPO の更新の作業領域（1,024 並列で約 14.7 GB、4,096 並列で約 18.2 GB）が決める。16,384 並列にはミニバッチの縮小などが必要</td></tr>
+<tr><td>更新の効率</td><td>PPO 全体の 6〜8 割が更新。環境より更新の高速化が試合数/時に効く</td></tr>
+<tr><td>未実施</td><td>実験 4-2 の負荷 3 段階比較。公式比較は seed 0〜9 のみ</td></tr>
+</table></div>
+</main>
+<div class="tip" id="tip"></div>
+
+<script>
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const NS = "http://www.w3.org/2000/svg";
+const tip = document.getElementById("tip");
+const fmt = n => n >= 1000 ? Math.round(n).toLocaleString("en-US") : String(+n.toFixed(1));
+const man = v => (v/1e4 >= 100 ? Math.round(v/1e4) : +(v/1e4).toFixed(1)) + " 万";
+const mb = v => v >= 1000 ? (v/1000).toFixed(1)+" GB" : Math.round(v)+" MB";
+function el(tag, attrs, parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e;}
+function hover(node, html){
+  node.addEventListener("mousemove",ev=>{tip.innerHTML=html;tip.style.display="block";
+    const x=Math.min(ev.clientX+12, innerWidth-tip.offsetWidth-8);tip.style.left=x+"px";tip.style.top=(ev.clientY+12)+"px";});
+  node.addEventListener("mouseleave",()=>tip.style.display="none");
+}
+function legend(id, items, box){document.getElementById(id).innerHTML=items.map(([n,c])=>`<span><i class="${box?'box':''}" style="background:var(${c})"></i>${n}</span>`).join("");}
+function svg(id,W,H){const s=el("svg",{viewBox:`0 0 ${W} ${H}`,role:"img"});document.getElementById(id).appendChild(s);return s;}
+
+/* horizontal bars */
+function hbar(id, rows, {max, log=false, vfmt=fmt, ticks, tfmt=fmt, refLine=null, refLabel="", xLabel="", yLabel=""}){
+  const W=640,rowH=30,padL=170,padR=80,padT=26,H=padT+rows.length*rowH+44,w=W-padL-padR;
+  const s=svg(id,W,H);
+  const sc = log ? v=>w*Math.log10(Math.max(v,1))/Math.log10(max) : v=>w*v/max;
+  ticks = ticks || (log ? [1,10,100,1000,10000] : [0,max/4,max/2,max*3/4,max]);
+  ticks.forEach(t=>{const x=padL+sc(t);
+    el("line",{x1:x,x2:x,y1:padT,y2:H-40,stroke:css("--grid")},s);
+    el("text",{x,y:H-24,"text-anchor":"middle"},s).textContent=tfmt(t);});
+  el("text",{x:padL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  el("text",{x:padL-8,y:12,"text-anchor":"end",class:"ax"},s).textContent=yLabel;
+  rows.forEach((r,i)=>{const y=padT+i*rowH+6,bw=Math.max(sc(r.v),2);
+    el("text",{x:padL-8,y:y+13,"text-anchor":"end",class:"lbl"},s).textContent=r.name;
+    el("rect",{x:padL,y,width:bw,height:rowH-12,rx:4,fill:css(r.c||"--s1")},s);
+    el("text",{x:padL+bw+6,y:y+13},s).textContent=vfmt(r.v);
+    const hit=el("rect",{x:0,y:y-6,width:W,height:rowH,fill:"transparent"},s);
+    hover(hit,`<b>${r.name}</b><br>${vfmt(r.v)}${r.tip?"<br>"+r.tip:""}`);});
+  if(refLine!=null){const x=padL+sc(refLine);
+    el("line",{x1:x,x2:x,y1:padT-4,y2:H-40,stroke:css("--bad"),"stroke-width":1.5,"stroke-dasharray":"4 3"},s);
+    el("text",{x:x+4,y:padT-6,fill:css("--bad")},s).textContent=refLabel;}
+}
+
+/* xy line chart, log x */
+function xy(id, series, {xTicks, xFmt=fmt, yMax, yTicks, yFmt=fmt, xLabel, yLabel, star=null, ptLabel=null}){
+  const W=640,H=300,pL=76,pR=76,pT=14,pB=44,w=W-pL-pR,h=H-pT-pB;
+  const s=svg(id,W,H);
+  const x0=Math.log10(xTicks[0]), x1=Math.log10(xTicks[xTicks.length-1]);
+  const X=v=>pL+w*(Math.log10(v)-x0)/(x1-x0), Y=v=>pT+h-h*v/yMax;
+  yTicks.forEach(t=>{el("line",{x1:pL,x2:pL+w,y1:Y(t),y2:Y(t),stroke:css("--grid")},s);
+    el("text",{x:pL-8,y:Y(t)+4,"text-anchor":"end"},s).textContent=yFmt(t);});
+  xTicks.forEach(t=>el("text",{x:X(t),y:H-pB+16,"text-anchor":"middle"},s).textContent=xFmt(t));
+  el("line",{x1:pL,x2:pL+w,y1:pT+h,y2:pT+h,stroke:css("--axis")},s);
+  el("text",{x:pL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  el("text",{x:14,y:pT+h/2,"text-anchor":"middle",class:"ax",transform:`rotate(-90 14 ${pT+h/2})`},s).textContent=yLabel;
+  series.forEach(se=>{
+    const P=se.pts.map(p=>({...p,px:X(p.x),py:Y(p.y)}));
+    el("polyline",{points:P.map(p=>p.px+","+p.py).join(" "),fill:"none",stroke:css(se.c),"stroke-width":2,"stroke-linejoin":"round"},s);
+    P.forEach(p=>{
+      const big = star && star(p);
+      el("circle",{cx:p.px,cy:p.py,r:big?6:4,fill:big?css("--surface-1"):css(se.c),stroke:big?css(se.c):css("--surface-1"),"stroke-width":big?2.5:2},s);
+      if(ptLabel&&se.labels) el("text",{x:p.px,y:p.py+16,"text-anchor":"middle",class:"mut"},s).textContent=ptLabel(p);
+      const hit=el("circle",{cx:p.px,cy:p.py,r:12,fill:"transparent"},s);
+      hover(hit,`<b>${se.name}</b><br>${p.tip}`);
+    });
+    const L=P[P.length-1]; el("text",{x:L.px+9,y:L.py+4,class:"lbl"},s).textContent=se.name;
+  });
+}
+
+/* stacked horizontal bars */
+function stacked(id, rows, parts, max, xLabel, yLabel){
+  const W=640,rowH=34,pL=170,pR=50,pT=24,H=pT+rows.length*rowH+42,w=W-pL-pR;
+  const s=svg(id,W,H), sc=v=>w*v/max;
+  [0,10,20,30,40].forEach(t=>{const x=pL+sc(t);el("line",{x1:x,x2:x,y1:pT,y2:H-38,stroke:css("--grid")},s);
+    el("text",{x,y:H-23,"text-anchor":"middle"},s).textContent=t;});
+  el("text",{x:pL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  el("text",{x:pL-8,y:12,"text-anchor":"end",class:"ax"},s).textContent=yLabel;
+  rows.forEach((r,i)=>{const y=pT+i*rowH+6;let x=pL;
+    el("text",{x:pL-8,y:y+14,"text-anchor":"end",class:"lbl"},s).textContent=r.name;
+    parts.forEach(([key,label,c])=>{const v=r[key]||0;if(!v)return;const bw=sc(v);
+      const rect=el("rect",{x,y,width:Math.max(bw-2,1),height:rowH-14,rx:3,fill:css(c)},s);
+      hover(rect,`<b>${r.name}</b><br>${label}: ${v} 秒`);x+=bw;});
+    el("text",{x:x+4,y:y+14},s).textContent=r.total+" 秒";});
+}
+
+/* ---- data (output/*.json から換算) ---- */
+const G=[1024,2048,4096,8192,16384,32768,65536];
+const CAP={
+  "枠 256":{c:"--s1",gph:[1890104,2809687,3660643,4246163,4538007,4641198,3947165],mem:[87,151,267,519,1019,1988,3893]},
+  "枠 512":{c:"--s2",gph:[1427532,1832293,2176639,2374704,2464121,2488258,2288245],mem:[155,268,513,949,1861,3666,7431]},
+  "枠 1,024":{c:"--s3",gph:[922665,1080929,1195775,1248094,1272959,1268669,1222075],mem:[284,506,981,1830,3611,7163,14143]}};
+const J512X={g:[8192,16384,32768,65536,131072],gph:[2375197,2464222,2488853,2289480,2258702],mem:[949,1861,3666,7424,14591]};
+const TH=[1,2,4,8,16,32,64,128];
+const RUST={"1,024 並列":{c:"--s1",gph:[384241,650527,1109940,2032511,3470004,2658652,1689354,686635]},
+            "8,192 並列":{c:"--s2",gph:[381477,682095,1280938,2574308,3700694,3204836,2362955,1398398]}};
+const PER=498; // 1 試合の平均ターン数
+const ppo = sps => Math.round(sps*3600/PER);
+
+function draw(){
+  document.querySelectorAll("main svg").forEach(n=>n.remove());
+  hbar("c1",[
+    {name:"JAX 64 ビット",v:300,c:"--s1",tip:"ずれた遷移 0 / ずれた試合 0"},
+    {name:"JAX 32 ビット",v:285,c:"--s2",tip:"ずれた遷移 1 / ずれた試合 1"},
+    {name:"Rust 64 ビット",v:300,c:"--s3",tip:"ずれた遷移 0 / ずれた試合 0"}],
+    {max:300,vfmt:v=>v+" 試合",xLabel:"勝敗が公式と一致した試合数（試合、全 300 試合）",yLabel:"実装・精度"});
+  hbar("c1b",[
+    {name:"JAX 64 ビット",v:808,c:"--s1",tip:"300 試合に 1,337 秒"},
+    {name:"JAX 32 ビット",v:852,c:"--s2",tip:"300 試合に 1,268 秒"},
+    {name:"Rust 64 ビット",v:1896,c:"--s3",tip:"300 試合に 570 秒"}],
+    {max:2000,vfmt:v=>fmt(v)+" 試合/時",xLabel:"1 時間あたりの試合数（試合/時、Mac CPU・並列なし）",yLabel:"実装・精度"});
+  hbar("c2a",[
+    {name:"starter 同士",v:106,c:"--s1",tip:"実験 2-1、1,024 試合"},
+    {name:"random 対 starter",v:119,c:"--s1",tip:"実験 2-1、1,024 試合"},
+    {name:"計測用・多い負荷",v:259,c:"--s1",tip:"実験 2-1、44,240 試合中 1 試合が 256 超"},
+    {name:"最大化 vs starter",v:5383,c:"--s2",tip:"実験 2-4、出撃命令最大 2,803/ターン"},
+    {name:"最大化 vs 自分",v:19628,c:"--s2",tip:"実験 2-4"},
+    {name:"最大化 vs 何もしない",v:21327,c:"--s2",tip:"実験 2-4、出撃命令最大 16,392/ターン"},
+    {name:"上限2: 生産×寿命",v:8790,c:"--ref",tip:"実験 2-3、シナリオ中央値"},
+    {name:"上限1: 全隻数",v:43992,c:"--ref",tip:"実験 2-3、シナリオ中央値"}],
+    {max:100000,log:true,refLine:256,refLabel:"枠 256",xLabel:"1 試合の最大艦隊数（隻、対数軸）",yLabel:"方策 / 上限の見積もり"});
+  legend("l2b",Object.entries(CAP).map(([n,v])=>[n,v.c]));
+  xy("c2b",Object.entries(CAP).map(([n,v])=>({name:n,c:v.c,pts:G.map((g,i)=>({x:v.mem[i],y:v.gph[i]/1e4,g,
+      tip:`並列 ${fmt(g)} 試合<br>GPU メモリ ${mb(v.mem[i])}<br>${man(v.gph[i])}試合/時`}))})),
+    {xTicks:[50,100,1000,10000,20000],xFmt:v=>v>=1000?(v/1000)+" GB":v+" MB",yMax:500,yTicks:[0,100,200,300,400,500],
+     yFmt:v=>v+" 万",xLabel:"GPU メモリのピーク（対数軸）",yLabel:"1 時間あたりの試合数（万試合/時）",star:p=>p.g===32768});
+  legend("l3a",[["枠 256","--s1"],["枠 512","--s2"]]);
+  xy("c3a",[
+    {name:"枠 256",c:"--s1",labels:true,pts:G.map((g,i)=>({x:g,y:CAP["枠 256"].gph[i]/1e4,mem:CAP["枠 256"].mem[i],
+      tip:`並列 ${fmt(g)} 試合<br>GPU メモリ ${mb(CAP["枠 256"].mem[i])}<br>${man(CAP["枠 256"].gph[i])}試合/時`}))},
+    {name:"枠 512",c:"--s2",labels:true,pts:J512X.g.map((g,i)=>({x:g,y:J512X.gph[i]/1e4,mem:J512X.mem[i],
+      tip:`並列 ${fmt(g)} 試合<br>GPU メモリ ${mb(J512X.mem[i])}<br>${man(J512X.gph[i])}試合/時`}))}],
+    {xTicks:[1024,4096,16384,65536,131072],yMax:500,yTicks:[0,100,200,300,400,500],yFmt:v=>v+" 万",
+     xLabel:"並列の試合数（試合、対数軸）",yLabel:"1 時間あたりの試合数（万試合/時）",star:p=>p.x===32768,ptLabel:p=>mb(p.mem)});
+  legend("l3b",Object.entries(RUST).map(([n,v])=>[n,v.c]));
+  xy("c3b",Object.entries(RUST).map(([n,v])=>({name:n,c:v.c,pts:TH.map((t,i)=>({x:t,y:v.gph[i]/1e4,
+      tip:`${t} スレッド<br>${man(v.gph[i])}試合/時`}))})),
+    {xTicks:TH,yMax:400,yTicks:[0,100,200,300,400],yFmt:v=>v+" 万",
+     xLabel:"Rust のスレッド数（対数軸）",yLabel:"1 時間あたりの試合数（万試合/時）",star:p=>p.x===16});
+  hbar("c4a",[
+    {name:"JAX 1,024",v:ppo(18927),c:"--s1",tip:"18,927 env steps/s"},
+    {name:"Rust＋JAX（順次）1,024",v:ppo(14800),c:"--s2",tip:"14,800 env steps/s"},
+    {name:"Rust＋JAX（並列）1,024",v:ppo(11246),c:"--s2",tip:"11,246 env steps/s"},
+    {name:"JAX 4,096",v:ppo(15260),c:"--s1",tip:"15,260 env steps/s"},
+    {name:"Rust＋JAX（順次）4,096",v:ppo(12442),c:"--s2",tip:"12,442 env steps/s"}],
+    {max:150000,ticks:[0,50000,100000,150000],tfmt:v=>(v/1e4)+" 万",vfmt:v=>man(v),
+     xLabel:"PPO 込みの 1 時間あたりの試合数（試合/時）",yLabel:"構成・並列数"});
+  legend("l4b",[["ロールアウト: 環境","--s1"],["ロールアウト: 方策","--s2"],["ロールアウト: 転送","--s4"],["ロールアウト（内訳なし）","--ref"],["更新","--s3"]],true);
+  stacked("c4b",[
+    {name:"JAX 1,024",env:.75,pol:.85,upd:5.3,total:6.9},
+    {name:"Rust＋JAX（順次）1,024",env:2.4,pol:1.0,xfer:.2,upd:5.3,total:8.9},
+    {name:"Rust＋JAX（並列）1,024",roll:6.4,upd:5.3,total:11.7},
+    {name:"JAX 4,096",env:2.1,pol:3.4,upd:28.8,total:34.4},
+    {name:"Rust＋JAX（順次）4,096",env:8.9,pol:3.8,xfer:.8,upd:28.6,total:42.1}],
+    [["env","環境","--s1"],["pol","方策","--s2"],["xfer","転送","--s4"],["roll","ロールアウト（内訳なし）","--ref"],["upd","更新","--s3"]],
+    45,"1 回（ロールアウト＋更新）の時間（秒）","構成・並列数");
+}
+
+/* ---- 検証 5・6（output/step_05_rust_vs_official, output/step_06_jax_fleet_pool の JSON から） ---- */
+function scatter(id, pts, {xMin=0, xMax, yMin=0, yMax, xTicks, yTicks, xFmt=fmt, yFmt=fmt, xLabel, yLabel}){
+  const W=640,H=300,pL=76,pR=150,pT=14,pB=44,w=W-pL-pR,h=H-pT-pB;
+  const s=svg(id,W,H), X=v=>pL+w*(v-xMin)/(xMax-xMin), Y=v=>pT+h-h*(v-yMin)/(yMax-yMin);
+  yTicks.forEach(t=>{el("line",{x1:pL,x2:pL+w,y1:Y(t),y2:Y(t),stroke:css("--grid")},s);
+    el("text",{x:pL-8,y:Y(t)+4,"text-anchor":"end"},s).textContent=yFmt(t);});
+  xTicks.forEach(t=>{el("line",{x1:X(t),x2:X(t),y1:pT,y2:pT+h,stroke:css("--grid")},s);
+    el("text",{x:X(t),y:H-pB+16,"text-anchor":"middle"},s).textContent=xFmt(t);});
+  el("text",{x:pL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  el("text",{x:14,y:pT+h/2,"text-anchor":"middle",class:"ax",transform:`rotate(-90 14 ${pT+h/2})`},s).textContent=yLabel;
+  pts.forEach(p=>{const cx=X(p.x),cy=Y(p.y);
+    el("circle",{cx,cy,r:6,fill:css(p.c),stroke:css("--surface-1"),"stroke-width":2},s);
+    el("text",{x:p.left?cx-10:cx+10,y:cy+4+(p.dy||0),class:"lbl","text-anchor":p.left?"end":"start"},s).textContent=p.name;
+    const hit=el("circle",{cx,cy,r:13,fill:"transparent"},s);
+    hover(hit,`<b>${p.name}</b><br>1 回 ${p.y} 秒<br>GPU ${p.x} GB（ロールアウト後）`);});
+}
+function grouped(id, cats, series, {max, ticks, tfmt=v=>v, vfmt=v=>v, xLabel, catNote=null}){
+  const W=640,band=18+series.length*12,pL=190,pR=70,pT=10,H=pT+cats.length*band+44,w=W-pL-pR,bh=(band-14)/series.length;
+  const s=svg(id,W,H), sc=v=>w*v/max;
+  ticks.forEach(t=>{const x=pL+sc(t);el("line",{x1:x,x2:x,y1:pT,y2:H-40,stroke:css("--grid")},s);
+    el("text",{x,y:H-24,"text-anchor":"middle"},s).textContent=tfmt(t);});
+  el("text",{x:pL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  cats.forEach((c,i)=>{const y0=pT+i*band+6;
+    el("text",{x:pL-8,y:y0+band/2-6,"text-anchor":"end",class:"lbl"},s).textContent=c;
+    if(catNote) el("text",{x:pL-8,y:y0+band/2+7,"text-anchor":"end",class:"mut"},s).textContent=catNote[i];
+    series.forEach((se,j)=>{const v=se.v[i],y=y0+j*bh;
+      if(v>0) el("rect",{x:pL,y,width:Math.max(sc(v),2),height:bh-2,rx:3,fill:css(se.c)},s);
+      el("text",{x:pL+(v>0?sc(v):0)+5,y:y+bh-3},s).textContent=vfmt(v);
+      const hit=el("rect",{x:0,y,width:W,height:bh,fill:"transparent"},s);
+      hover(hit,`<b>${c}</b><br>${se.name}: ${vfmt(v)}`);});});
+}
+function stack(id, rows, parts, {max, ticks, xLabel, yLabel}){
+  const W=640,rowH=34,pL=170,pR=60,pT=24,H=pT+rows.length*rowH+42,w=W-pL-pR;
+  const s=svg(id,W,H), sc=v=>w*v/max;
+  ticks.forEach(t=>{const x=pL+sc(t);el("line",{x1:x,x2:x,y1:pT,y2:H-38,stroke:css("--grid")},s);
+    el("text",{x,y:H-23,"text-anchor":"middle"},s).textContent=t;});
+  el("text",{x:pL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  el("text",{x:pL-8,y:12,"text-anchor":"end",class:"ax"},s).textContent=yLabel;
+  rows.forEach((r,i)=>{const y=pT+i*rowH+6;let x=pL;
+    el("text",{x:pL-8,y:y+14,"text-anchor":"end",class:"lbl"},s).textContent=r.name;
+    parts.forEach(([key,label,c])=>{const v=r[key]||0;if(!v)return;const bw=sc(v);
+      const rect=el("rect",{x,y,width:Math.max(bw-2,1),height:rowH-14,rx:3,fill:css(c)},s);
+      hover(rect,`<b>${r.name}</b><br>${label}: ${v} 秒`);x+=bw;});
+    el("text",{x:x+4,y:y+14},s).textContent=r.total+" 秒";});
+}
+function logbar(id, rows, {ticks, xLabel, yLabel}){
+  const W=640,rowH=28,pL=190,pR=70,pT=24,H=pT+rows.length*rowH+42,w=W-pL-pR;
+  const s=svg(id,W,H), l0=Math.log10(ticks[0]), l1=Math.log10(ticks[ticks.length-1]), sc=v=>w*(Math.log10(v)-l0)/(l1-l0);
+  ticks.forEach(t=>{const x=pL+sc(t);el("line",{x1:x,x2:x,y1:pT,y2:H-38,stroke:css("--grid")},s);
+    el("text",{x,y:H-23,"text-anchor":"middle"},s).textContent=t+" 秒";});
+  el("text",{x:pL+w/2,y:H-4,"text-anchor":"middle",class:"ax"},s).textContent=xLabel;
+  el("text",{x:pL-8,y:12,"text-anchor":"end",class:"ax"},s).textContent=yLabel;
+  rows.forEach((r,i)=>{const y=pT+i*rowH+6,bw=Math.max(sc(r.v),2);
+    el("text",{x:pL-8,y:y+12,"text-anchor":"end",class:"lbl"},s).textContent=r.name;
+    el("rect",{x:pL,y,width:bw,height:rowH-12,rx:3,fill:css(r.c)},s);
+    el("text",{x:pL+bw+5,y:y+12},s).textContent=r.v+" 秒";
+    const hit=el("rect",{x:0,y:y-6,width:W,height:rowH,fill:"transparent"},s);
+    hover(hit,`<b>${r.name}</b><br>1 試合 ${r.v} 秒`);});
+}
+
+const PARTS=[["env","環境","--s1"],["re","やり直し","--s4"],["pol","方策","--s2"],["xf","転送","--ref"],["upd","更新","--s3"]];
+function draw56(){
+  hbar("c5a",[{"name": "starter vs starter", "v": 102, "c": "--s1", "label": "102 隻・ずれ 0 / 29,996"}, {"name": "計測用の方策・少ない", "v": 13, "c": "--s1", "label": "13 隻・ずれ 0 / 31,637"}, {"name": "計測用の方策・標準", "v": 89, "c": "--s1", "label": "89 隻・ずれ 0 / 25,226"}, {"name": "計測用の方策・多い", "v": 222, "c": "--s1", "label": "222 隻・ずれ 0 / 21,156"}, {"name": "PPO 初期の重み", "v": 1071, "c": "--s1", "label": "1,071 隻・ずれ 0 / 21,170"}, {"name": "PPO 学習途中", "v": 1151, "c": "--s1", "label": "1,151 隻・ずれ 0 / 22,819"}, {"name": "艦隊数最大化 vs 何もしない", "v": 18420, "c": "--s1", "label": "18,420 隻・ずれ 0 / 15,858"}, {"name": "艦隊数最大化 vs starter", "v": 5271, "c": "--s1", "label": "5,271 隻・ずれ 0 / 14,948"}, {"name": "艦隊数最大化 vs 自分自身", "v": 20088, "c": "--s1", "label": "20,088 隻・ずれ 0 / 15,968"}],
+    {max:100000,log:true,ticks:[10,100,1000,10000,100000],xLabel:"1 試合の最大艦隊数（隻、対数軸）",yLabel:"エージェント"});
+  hbar("c5b",[{"name": "0〜255 隻", "v": 165063, "c": "--s1", "label": "165,063 遷移・ずれ 0"}, {"name": "256〜1023 隻", "v": 28540, "c": "--s1", "label": "28,540 遷移・ずれ 0"}, {"name": "1024〜4095 隻", "v": 2393, "c": "--s1", "label": "2,393 遷移・ずれ 0"}, {"name": "4096〜8191 隻", "v": 980, "c": "--s1", "label": "980 遷移・ずれ 0"}, {"name": ">=8192 隻", "v": 1802, "c": "--s1", "label": "1,802 遷移・ずれ 0"}],
+    {max:1000000,log:true,ticks:[10,100,1000,10000,100000,1000000],tfmt:v=>v>=1e4?(v/1e4)+" 万":fmt(v),xLabel:"比べた遷移の数（遷移、対数軸）",yLabel:"艦隊数の区間"});
+  logbar("c5c",[{"name": "starter vs starter", "v": 0.78, "c": "--s1"}, {"name": "計測用の方策・少ない", "v": 0.59, "c": "--s1"}, {"name": "計測用の方策・標準", "v": 0.71, "c": "--s1"}, {"name": "計測用の方策・多い", "v": 0.72, "c": "--s1"}, {"name": "PPO 初期の重み", "v": 2.4, "c": "--s1"}, {"name": "PPO 学習途中", "v": 2.68, "c": "--s1"}, {"name": "艦隊数最大化 vs 何もしない", "v": 6.98, "c": "--s2"}, {"name": "艦隊数最大化 vs starter", "v": 2.8, "c": "--s2"}, {"name": "艦隊数最大化 vs 自分自身", "v": 7.5, "c": "--s2"}],
+    {ticks:[0.1,1,10,100],xLabel:"公式で 1 試合を再生する時間（秒、対数軸）",yLabel:"エージェント"});
+  legend("l6a",PARTS.map(([k,n,c])=>[n,c]),true);
+  stack("c6a",[{"name": "Rust＋JAX", "env": 2.27, "re": 0.0, "pol": 0.98, "xf": 0.32, "upd": 5.19, "total": 8.79}, {"name": "JAX・試合ごとの枠", "env": 1.82, "re": 0.0, "pol": 0.85, "xf": 0.0, "upd": 5.33, "total": 8.01}, {"name": "JAX・プール S", "env": 1.03, "re": 0.0, "pol": 0.85, "xf": 0.0, "upd": 5.33, "total": 7.22}, {"name": "JAX・プール S/2", "env": 0.9, "re": 0.34, "pol": 0.85, "xf": 0.0, "upd": 5.33, "total": 7.17}, {"name": "JAX・プール S/4", "env": 0.89, "re": 0.34, "pol": 0.85, "xf": 0.0, "upd": 5.32, "total": 7.15}, {"name": "JAX・プール S/8", "env": 0.88, "re": 0.34, "pol": 0.85, "xf": 0.0, "upd": 5.32, "total": 7.16}],PARTS,{max:10,ticks:[0,2,4,6,8,10],xLabel:"PPO の 1 回の時間（秒）",yLabel:"実装"});
+  legend("l6b",PARTS.map(([k,n,c])=>[n,c]),true);
+  stack("c6b",[{"name": "Rust＋JAX", "env": 8.35, "re": 0.0, "pol": 3.73, "xf": 0.95, "upd": 20.77, "total": 33.93}, {"name": "試合ごとの枠 K32", "env": 6.36, "re": 0.0, "pol": 3.42, "xf": 0.0, "upd": 20.83, "total": 30.62}, {"name": "プール S K32", "env": 3.97, "re": 0.01, "pol": 3.41, "xf": 0.0, "upd": 20.8, "total": 28.2}, {"name": "プール S/2 K16", "env": 3.21, "re": 0.68, "pol": 3.42, "xf": 0.0, "upd": 20.8, "total": 28.38}, {"name": "プール S/2 K32", "env": 3.48, "re": 1.34, "pol": 3.4, "xf": 0.0, "upd": 20.81, "total": 28.65}],PARTS,{max:35,ticks:[0,5,10,15,20,25,30,35],xLabel:"PPO の 1 回の時間（秒）",yLabel:"実装"});
+  scatter("c6c",[{"name": "Rust＋JAX", "x": 1.28, "y": 8.79, "c": "--s4", "left": true, "dy": 0}, {"name": "試合ごとの枠", "x": 1.8, "y": 8.01, "c": "--ref", "left": false, "dy": 0}, {"name": "プール S", "x": 1.58, "y": 7.22, "c": "--s1", "left": false, "dy": 0}, {"name": "プール S/2", "x": 1.56, "y": 7.17, "c": "--s3", "left": true, "dy": 6}, {"name": "プール S/4", "x": 1.68, "y": 7.15, "c": "--s2", "left": false, "dy": -6}, {"name": "プール S/8", "x": 1.67, "y": 7.16, "c": "--s2", "left": false, "dy": 10}],
+    {xMin:1.2,xMax:2.0,yMin:7,yMax:9,xTicks:[1.2,1.4,1.6,1.8,2.0],yTicks:[7,7.5,8,8.5,9],xFmt:v=>v.toFixed(1)+" GB",yFmt:v=>v+" 秒",
+     xLabel:"ロールアウト後・更新前の GPU メモリ（GB）",yLabel:"PPO の 1 回の時間（秒）"});
+  legend("l6d",[["K＝128","--s1"],["K＝32","--s3"],["K＝16","--s2"]],true);
+  grouped("c6d",["試合ごとの枠", "プール S", "プール S/2", "プール S/4", "プール S/8"],
+    [{name:"K＝128",c:"--s1",v:[1.82, 1.01, 2.39, 2.39, 2.39]},{name:"K＝32",c:"--s3",v:[1.82, 1.03, 1.24, 1.22, 1.22]},{name:"K＝16",c:"--s2",v:[1.85, 1.04, 1.02, 1.01, 1.01]}],
+    {max:3,ticks:[0,0.5,1,1.5,2,2.5,3],tfmt:v=>v+" 秒",vfmt:v=>v+" 秒",xLabel:"ロールアウトのうち環境＋やり直しの時間（秒）",catNote:["溢れた区間 0/20", "溢れた区間 0/20", "溢れた区間 4/20", "溢れた区間 4/20", "溢れた区間 4/20"]});
+}
+draw();draw56();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{draw();draw56();});
+</script>
+</body>
+</html>
