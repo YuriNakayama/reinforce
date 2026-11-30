@@ -117,15 +117,15 @@ docs/experiment/{competition}/{yyyymmdd}_{topic}/
   result.md                     # cross-solution comparison table + candidate hypotheses for our cases
 ```
 
-- **Directory name**: `{yyyymmdd}_{topic}` — the date the survey started and a short snake_case topic starting with `kaggle_` (`kaggle_top_solutions`, `kaggle_public_notebooks`, `kaggle_midterm_lb`). Add a new directory per survey (e.g. one during the competition, another after the final write-ups); don't overwrite an earlier survey, since what was known at that time is part of the record.
+- **Directory name**: `{yyyymmdd}_{topic}` — the date the survey started and a short snake_case topic (`top_solution`, `public_notebook`, `midterm_lb`). No `kaggle_` prefix — the competition segment already says it is Kaggle. Add a new directory per survey (e.g. one during the competition, another after the final write-ups); don't overwrite an earlier survey, since what was known at that time is part of the record.
 - **Per-solution axes** (keep them identical across `solutions/*.md` so `result.md` can tabulate them): family (`rulebase` / `search` / `reinforce` / `imitation` / `evolution`), observation / state representation, action design, training or search method, compute used, what helped, what did not help, source URL.
 - **`result.md`** ends with candidate hypotheses that point at a concrete case (`orbit-wars/search/case2: ...`); those are then carried into that case's `hypotheses.md` by `rl-experiment-hypothesize`. The survey itself never holds a `hypotheses.md`.
 - **Copyright**: summarise in our own words and link the source; do not paste write-ups or notebook code. Downloaded replays go under `data/lake/replays/{competition}/{yyyymmdd}_{topic}/` (DVC-tracked), not `docs/`.
 - Record the competition state at survey time (ongoing with public LB / finished with private LB) in `plan.md`, since rankings and available write-ups differ.
 
 ```
-docs/experiment/orbit-wars/20261130_kaggle_top_solutions/plan.md
-docs/experiment/orbit-wars/20261130_kaggle_top_solutions/solutions/rank01_example_team.md
+docs/experiment/orbit-wars/20261130_top_solution/plan.md
+docs/experiment/orbit-wars/20261130_top_solution/solutions/rank01_example_team.md
 ```
 
 ### Anti-patterns
