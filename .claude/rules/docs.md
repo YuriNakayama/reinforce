@@ -50,6 +50,7 @@ docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/{plan|result|e
 
 - **First segment — competition**: the Kaggle competition slug with hyphens (`orbit-wars`), or `gymnasium` for experiments not tied to a competition. Mirrors `backend/pipeline/<competition>/` (which uses underscores: `orbit_wars`).
 - **Second segment — family**: the method group, mirroring `backend/pipeline/<competition>/<family>/` (`reinforce`, `rulebase`, `search`, `imitation`, `evolution`).
+- **Kaggle surveys** (`kaggle` in place of a family): research on public Kaggle material for a competition — top-place solution write-ups, public notebooks, discussions, leaderboard replays — lives under `docs/experiment/{competition}/kaggle/{yyyymmdd}_{topic}/` (see [Kaggle surveys](#kaggle-surveys-kaggle) below). It is not a training case, so the directory has no `case{N}`.
 - **Study cases are the exception**: studies that are not a training case (family `simulator`, …) keep their plan and results in the case's own `report/` (`backend/pipeline/<competition>/<family>/case<N>/report/00_plan.md`, `99_main_report.md`, `step_NN_<name>/`), not under `docs/experiment/`. See `.claude/rules/backend/pipeline.md`.
 - **Directory name**: `{yyyymmdd}_case{N}_{topic}` — the date the experiment started, the case number it operates on, and a short snake_case topic.
 - **File name**: `plan.md` for proposals (before running), `result.md` for outcomes (after running), `hypotheses.md` for the case-level hypothesis list + skip list (single source of truth for the `experiment` loop driver — created by `experiment-hypothesize`, updated by `experiment-execution` / `experiment-analysis`), or another short noun (e.g. `analysis.md`, `notes.md`) when none fit. A single experiment directory may contain `hypotheses.md` together with paired `plan.md` / `result.md` (or their `iter{N}_*` variants).
@@ -103,6 +104,29 @@ Lifecycle:
 
 > **Note:** The Japanese strings quoted in backticks above (`## 実施しない検証 / 評価`, `## 仮説リスト`, `### 評価` / `### 分析` / `### 実行` / `### 例外条件`, `## 検証方法`, and the default skip-list entries `学習バッチの return は引用しない` / `seed<3 の結果で結論を出さない`) are **literal contract strings** that the `experiment-*` skills emit and pattern-match against. They are part of the `hypotheses.md` schema, not prose — do not translate them, or the skill cross-references will break.
 - Not iter-prefixed. One per case directory.
+
+### Kaggle surveys (`kaggle/`)
+
+Surveys of what other Kaggle competitors did — the input for choosing which families / cases to build, not an experiment of our own.
+
+```
+docs/experiment/{competition}/kaggle/{yyyymmdd}_{topic}/
+  plan.md                       # scope, sources to cover, the comparison axes
+  sources.md                    # every collected URL: rank, author, kind (discussion / notebook / blog / repo / replay), date read
+  solutions/rank{NN}_{slug}.md  # one file per solution, summarised on the shared axes
+  result.md                     # cross-solution comparison table + candidate hypotheses for our cases
+```
+
+- **Directory name**: `{yyyymmdd}_{topic}` — the date the survey started and a short snake_case topic (`top_solutions`, `public_notebooks`, `midterm_lb`). Add a new directory per survey (e.g. one during the competition, another after the final write-ups); don't overwrite an earlier survey, since what was known at that time is part of the record.
+- **Per-solution axes** (keep them identical across `solutions/*.md` so `result.md` can tabulate them): family (`rulebase` / `search` / `reinforce` / `imitation` / `evolution`), observation / state representation, action design, training or search method, compute used, what helped, what did not help, source URL.
+- **`result.md`** ends with candidate hypotheses that point at a concrete case (`orbit-wars/search/case2: ...`); those are then carried into that case's `hypotheses.md` by `rl-experiment-hypothesize`. The survey itself never holds a `hypotheses.md`.
+- **Copyright**: summarise in our own words and link the source; do not paste write-ups or notebook code. Downloaded replays go under `data/lake/replays/{competition}/kaggle/{yyyymmdd}_{topic}/` (DVC-tracked), not `docs/`.
+- Record the competition state at survey time (ongoing with public LB / finished with private LB) in `plan.md`, since rankings and available write-ups differ.
+
+```
+docs/experiment/orbit-wars/kaggle/20261130_top_solutions/plan.md
+docs/experiment/orbit-wars/kaggle/20261130_top_solutions/solutions/rank01_example_team.md
+```
 
 ### Anti-patterns
 
