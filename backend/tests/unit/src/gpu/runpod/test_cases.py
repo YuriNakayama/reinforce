@@ -49,6 +49,9 @@ def test_preflight_skips_a_study_case_without_train_module(monkeypatch) -> None:
     """A study case has no train.py: the smoke gate must not run `import `."""
     import subprocess
 
+    import pytest
+
+    pytest.importorskip("runpod")  # the CLI imports the RunPod SDK
     from gpu.runpod.cli import app
 
     def fail(*args, **kwargs):  # type: ignore[no-untyped-def]
