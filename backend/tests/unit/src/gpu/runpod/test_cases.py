@@ -43,3 +43,16 @@ def test_unregistered_key_keeps_underscores_in_competition() -> None:
     assert runs_root_for(case) == Path(
         "data/output/models/orbit_wars/reinforce/case2/runs"
     )
+
+
+def test_preflight_skips_a_study_case_without_train_module(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """A study case has no train.py: the smoke gate must not run `import `."""
+    import subprocess
+
+    from gpu.runpod.cli import app
+
+    def fail(*args, **kwargs):  # type: ignore[no-untyped-def]
+        raise AssertionError("preflight should not spawn a process")
+
+    monkeypatch.setattr(subprocess, "run", fail)
+    app._run_preflight_smoke("orbit_wars_simulator_case1")

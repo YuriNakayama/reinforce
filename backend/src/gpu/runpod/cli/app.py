@@ -142,6 +142,11 @@ def _run_preflight_smoke(case: str) -> None:
     backend_dir = repo_root / "backend"
     case_default = _case_defaults(case)
     train_module = case_default["train_module"]
+    if not train_module:
+        # Study cases (no train.py, e.g. orbit_wars_simulator_case1) run their
+        # scripts over SSH on a dev pod; there is nothing to smoke-train.
+        console.print(f"[cyan]preflight:[/] {case} has no train module, skipped")
+        return
 
     console.print(f"[cyan]preflight:[/] importing {train_module} ...")
     import_check = subprocess.run(

@@ -6,6 +6,7 @@ comet path indices, step, done, rewards. Floats: positions, radii, angles.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -39,7 +40,10 @@ def _rows(
     for ra, rb in zip(a, b, strict=True):
         for k, (va, vb) in enumerate(zip(ra, rb, strict=True)):
             if k in floats:
-                out.max_float_err = max(out.max_float_err, abs(float(va) - float(vb)))
+                err = abs(float(va) - float(vb))
+                if math.isnan(err):  # NaN on either side: max() would drop it
+                    err = math.inf
+                out.max_float_err = max(out.max_float_err, err)
             elif va != vb:
                 out.discrete_diffs.append(f"{name}[{ra[0]}][{k}]")
 

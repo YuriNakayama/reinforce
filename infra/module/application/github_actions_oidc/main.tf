@@ -47,14 +47,13 @@ data "aws_iam_policy_document" "trust" {
       values   = ["sts.amazonaws.com"]
     }
 
-    # GitHub issues both the legacy subject (repo:owner/name:...) and the
-    # immutable one with numeric ids (repo:owner@<id>/name@<id>:...). Match
-    # both; the ids are this repository's, so no other repo can assume it.
+    # Only the immutable subject with numeric ids (repo:owner@<id>/name@<id>:...):
+    # the legacy name-based one (repo:owner/name:...) would also match a repo
+    # that later takes this name after a rename, transfer or delete.
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
       values = [
-        "repo:${var.github_repo}:*",
         "repo:${local.github_owner}@${var.github_owner_id}/${local.github_repo_name}@${var.github_repo_id}:*",
       ]
     }
