@@ -17,16 +17,16 @@ dev/test             # pytest
 ## Run an experiment
 
 ```bash
-dev/train --case ppo/case1 --smoke          # local smoke (CPU, seconds)
-dev/train --case ppo/case1                  # full run
-dev/evaluate --case ppo/case1 --run <run_id>
-dev/runpod train <commit-sha> --case ppo_case1_smoke   # on a pod
+dev/train --case gymnasium/reinforce/case1 --smoke   # local smoke (CPU, seconds)
+dev/train --case gymnasium/reinforce/case1           # full run
+dev/evaluate --case gymnasium/reinforce/case1 --run <run_id>
+dev/runpod train <commit-sha> --case gymnasium_reinforce_case1_smoke   # on a pod
 ```
 
 ## Layout
 
 ```
-backend/   src/ (simulate, gpu) + pipeline/<family>/case<N>/ + tests/
+backend/   src/ (gpu, submit: competition-agnostic) + simulate/<competition>/ + pipeline/<competition>/<family>/case<N>/ + tests/
 data/      lake / processed / mart / output (DVC)
 dev/       command wrappers
 docs/      develop/ experiment/ plans/

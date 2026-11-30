@@ -17,7 +17,7 @@ from typing import Any
 # branch slug 内に `/` は出ないが repo URL のために : と / は許容する。
 _VALID_VALUE = re.compile(r"^[A-Za-z0-9._\-/:]+$")
 # CONFIG_ARG は空文字、または `--flag` / `--flag <value>` の並び
-# (例: `--smoke`, `--config pipeline/ppo/case2/config.yaml`) のみ許可。
+# (例: `--smoke`, `--config pipeline/gymnasium/reinforce/case2/config.yaml`) のみ許可。
 # 空白を含むため _VALID_VALUE とは別の regex でバリデーションする。
 _FLAG = r"--[a-z][a-z0-9-]*( [A-Za-z0-9._\-/]+)?"
 _VALID_CONFIG_ARG = re.compile(rf"^(|{_FLAG}( {_FLAG})*)$")
@@ -33,6 +33,7 @@ _TEMPLATE_PLACEHOLDERS = (
     "<BRANCH>",
     "<REPO_URL>",
     "<CASE>",
+    "<CASE_COMPETITION>",
     "<CASE_FAMILY>",
     "<CASE_SUBDIR>",
     "<TRAIN_MODULE>",
@@ -63,6 +64,19 @@ def _validate(name: str, value: str) -> None:
         raise TemplateError(
             f"invalid characters in {name!r}={value!r}; "
             "shell injection prevention rejected the value"
+        )
+
+
+# competition / family are single path components joined into
+# data/output/models/<competition>/<family>/ and /persist dir names.
+_VALID_COMPONENT = re.compile(r"^[a-z0-9][a-z0-9_]*$")
+
+
+def _validate_component(name: str, value: str) -> None:
+    if not _VALID_COMPONENT.match(value):
+        raise TemplateError(
+            f"invalid {name!r}={value!r}; expected one lowercase path component "
+            "([a-z0-9_], no '/')"
         )
 
 
@@ -101,6 +115,7 @@ def render_onstart(
     branch: str,
     repo_url: str,
     case: str,
+    case_competition: str,
     case_family: str,
     case_subdir: str,
     train_module: str,
@@ -118,7 +133,8 @@ def render_onstart(
     _validate("branch", branch)
     _validate("repo_url", repo_url)
     _validate("case", case)
-    _validate("case_family", case_family)
+    _validate_component("case_competition", case_competition)
+    _validate_component("case_family", case_family)
     _validate("case_subdir", case_subdir)
     _validate("train_module", train_module)
     _validate_config_arg(config_arg)
@@ -131,6 +147,7 @@ def render_onstart(
         "<BRANCH>": branch,
         "<REPO_URL>": repo_url,
         "<CASE>": case,
+        "<CASE_COMPETITION>": case_competition,
         "<CASE_FAMILY>": case_family,
         "<CASE_SUBDIR>": case_subdir,
         "<TRAIN_MODULE>": train_module,

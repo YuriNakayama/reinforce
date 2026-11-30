@@ -5,8 +5,8 @@
       backend/tests/, node_modules/
 
 包含:
-    - backend/src/, backend/pipeline/, backend/pyproject.toml, backend/uv.lock,
-      backend/.python-version
+    - backend/src/, backend/simulate/, backend/pipeline/, backend/pyproject.toml,
+      backend/uv.lock, backend/.python-version
     - include_wheels で渡された .whl は <dest>/wheels/ に配置
     - include_data_files で渡された data/... 配下のファイルは
       ``kdata__<a>__<b>__<file>`` の top-level ファイルに flatten して配置
@@ -44,6 +44,7 @@ EXCLUDE_DIR_NAMES: frozenset[str] = frozenset(
 
 INCLUDE_RELATIVE_PATHS: tuple[str, ...] = (
     "backend/src",
+    "backend/simulate",
     "backend/pipeline",
     "backend/pyproject.toml",
     "backend/uv.lock",
@@ -71,7 +72,8 @@ def build_snapshot(
     ``kdata__<a>__<b>__<file>`` に flatten して ``dest_dir`` 直下に置く。
     Kaggle 側が ``backend/pyproject.toml`` + ``.git`` のペアで repo root を
     認識するため、空の ``<dest_dir>/.git/HEAD`` を必ず作成する。
-    ``include_dotenv`` を True にすると ``backend/.env`` を snapshot に同梱する
+    ``include_dotenv`` を True にするとリポジトリ直下の ``.env`` を
+    snapshot の ``backend/.env`` に同梱する
     (interactive mode の AWS creds 配送用、private dataset 前提)。
     戻り値は ``dest_dir`` (絶対 path)。
     """
@@ -121,7 +123,7 @@ def build_snapshot(
     (git_dir / "HEAD").write_text("ref: refs/heads/kaggle-snapshot\n", encoding="utf-8")
 
     if include_dotenv:
-        env_src = repo_root / "backend" / ".env"
+        env_src = repo_root / ".env"
         if not env_src.is_file():
             raise FileNotFoundError(
                 f"include_dotenv requested but {env_src} does not exist"

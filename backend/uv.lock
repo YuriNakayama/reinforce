@@ -2159,6 +2159,11 @@ wheels = [
 ]
 
 [[package]]
+name = "orbit-wars-rs"
+version = "0.1.0"
+source = { editable = "simulate/orbit_wars/rust" }
+
+[[package]]
 name = "orjson"
 version = "3.12.0"
 source = { registry = "https://pypi.org/simple" }
@@ -2827,6 +2832,9 @@ gpu = [
 nn = [
     { name = "torch" },
 ]
+orbit-wars-rust = [
+    { name = "orbit-wars-rs" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -2868,6 +2876,7 @@ gpu = [
     { name = "vastai", specifier = ">=0.3.0" },
 ]
 nn = [{ name = "torch", specifier = ">=2.4" }]
+orbit-wars-rust = [{ name = "orbit-wars-rs", editable = "simulate/orbit_wars/rust" }]
 
 [[package]]
 name = "requests"

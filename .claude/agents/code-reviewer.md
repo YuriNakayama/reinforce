@@ -48,7 +48,8 @@ Include specific examples of how to fix issues.
 - Large files (>800 lines)
 - Deep nesting (>4 levels)
 - Missing error handling (bare `except`, swallowed exceptions)
-- `print()` instead of `logging` in `backend/src/**` or `train.py`
+- `print()` instead of `logging` in `backend/src/**`, `backend/simulate/**` or `train.py`
+- Dependency direction violated: `pipeline` may import only `simulate` / `src`; `simulate` and `src` import only themselves; a case importing another case
 - Mutation patterns
 - Missing tests for new code
 
@@ -79,7 +80,7 @@ For each issue:
 [CRITICAL] Hardcoded API key
 File: backend/src/gpu/runpod/auth.py:42
 Issue: API key exposed in source code
-Fix: Move to environment variable (backend/.env)
+Fix: Move to environment variable (.env)
 
 api_key = "rpa_abc123"  # ❌ Bad
 api_key = os.environ["RUNPOD_KEY"]  # ✓ Good

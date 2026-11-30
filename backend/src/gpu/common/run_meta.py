@@ -5,7 +5,7 @@ schema_version=1 で今後の互換性維持を予定。RunPod / Vast.ai / Kaggl
 この 1 モジュールを共有する (provider 固有フィールドは Optional)。
 
 `params_hash` は case が学習に使う config ファイル
-(`backend/pipeline/<family>/<case>/config.yaml`、または registry の
+(`backend/pipeline/<competition>/<family>/<case>/config.yaml`、または registry の
 `--config <path>`) の内容ハッシュ。解決は `gpu.runpod.config.cases` に委ねる。
 """
 

@@ -42,6 +42,9 @@ from gpu.runpod.config.cases import (
     find_best_weights,
 )
 from gpu.runpod.config.cases import (
+    case_competition as _case_competition,
+)
+from gpu.runpod.config.cases import (
     case_defaults as _case_defaults,
 )
 from gpu.runpod.config.cases import (
@@ -139,6 +142,11 @@ def _run_preflight_smoke(case: str) -> None:
     backend_dir = repo_root / "backend"
     case_default = _case_defaults(case)
     train_module = case_default["train_module"]
+    if not train_module:
+        # Study cases (no train.py, e.g. orbit_wars_simulator_case1) run their
+        # scripts over SSH on a dev pod; there is nothing to smoke-train.
+        console.print(f"[cyan]preflight:[/] {case} has no train module, skipped")
+        return
 
     console.print(f"[cyan]preflight:[/] importing {train_module} ...")
     import_check = subprocess.run(
@@ -492,6 +500,7 @@ def train(
         branch=branch,
         repo_url=repo_url,
         case=case,
+        case_competition=_case_competition(case),
         case_family=_case_family(case),
         case_subdir=_case_subdir(case),
         train_module="" if preprocess_only else defaults["train_module"],
@@ -503,7 +512,7 @@ def train(
     )
     # snapshot は JSON 文字列 (引用符を含む) なので、RunPod の GraphQL env エンコード
     # (`f'value: "{v}"'`) で壊れる。base64 化して安全な ASCII のみにする。
-    # train.py 側 (`pipeline/<family>/case<N>/train.py`) は env から
+    # train.py 側 (`pipeline/<competition>/<family>/case<N>/train.py`) は env から
     # JSON 文字列を期待するので、onstart で base64 -d して再注入する。
     snapshot_json = json.dumps(chosen.to_snapshot())
     snapshot_b64 = base64.b64encode(snapshot_json.encode("utf-8")).decode("ascii")
@@ -519,9 +528,11 @@ def train(
         "REINFORCE_GIT_SHA": commit_sha,
         "REINFORCE_GIT_BRANCH": branch,
         "REINFORCE_CASE": case,
-        # case_family / case_subdir を onstart shell に渡す。registry key
-        # `<family>_case<N>[_variant]` から family / subdir を解決し、variant も
-        # 同じ data/output/models/<family>/<caseN>/runs/ に persist / DVC push する。
+        # case_competition / case_family / case_subdir を onstart shell に渡す。
+        # registry key `<competition>_<family>_case<N>[_variant]` から解決し、
+        # variant も同じ data/output/models/<competition>/<family>/<caseN>/runs/
+        # に persist / DVC push する。
+        "REINFORCE_CASE_COMPETITION": _case_competition(case),
         "REINFORCE_CASE_FAMILY": _case_family(case),
         "REINFORCE_CASE_SUBDIR": _case_subdir(case),
         "REINFORCE_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
@@ -534,7 +545,7 @@ def train(
     else:
         console.print(
             "[yellow]WARNING:[/] GIT_PAT not set — onstart の git push (.dvc 永続化) "
-            "は skip されます。`backend/.env` に GIT_PAT を追加してください。"
+            "は skip されます。`.env` に GIT_PAT を追加してください。"
         )
     env = build_env_dict(env_dict)
     # 在庫切れ (QueryError "no longer any instances available") に当たることが
@@ -711,6 +722,14 @@ def dev_cmd(
             "interactive 用途は import 検査だけで十分なことが多い"
         ),
     ),
+    no_s3: bool = typer.Option(
+        False,
+        "--no-s3",
+        help=(
+            "S3 (REINFORCE_DVC_BUCKET / AWS 認証) なしで起動する。onstart の S3 marker / "
+            "artifact upload は行われず、成果物は `dev/runpod sync --pull` で取得する"
+        ),
+    ),
 ) -> None:
     """Launch an interactive RunPod pod for development / debugging.
 
@@ -735,9 +754,9 @@ def dev_cmd(
     branch = _git_current_branch()
 
     try:
-        aws_creds = load_aws_creds(profile=aws_profile)
+        aws_creds = None if no_s3 else load_aws_creds(profile=aws_profile)
         runpod_api_key = load_runpod_api_key()
-        dvc_bucket = load_dvc_bucket()
+        dvc_bucket = "" if no_s3 else load_dvc_bucket()
     except CredentialsError as exc:
         console.print(f"[red]credentials error:[/] {exc}")
         raise typer.Exit(code=2) from exc
@@ -799,6 +818,7 @@ def dev_cmd(
         branch=branch,
         repo_url=repo_url,
         case=case,
+        case_competition=_case_competition(case),
         case_family=_case_family(case),
         case_subdir=_case_subdir(case),
         train_module=defaults["train_module"],
@@ -810,20 +830,24 @@ def dev_cmd(
     snapshot_json = json.dumps(chosen.to_snapshot())
     snapshot_b64 = base64.b64encode(snapshot_json.encode("utf-8")).decode("ascii")
     env_dict: dict[str, str] = {
-        "AWS_ACCESS_KEY_ID": aws_creds.access_key_id,
-        "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
-        "AWS_DEFAULT_REGION": aws_creds.region,
         "RUNPOD_API_KEY": runpod_api_key,
-        # onstart の S3 marker / artifacts / DVC push 先。未設定だと `s3:///...`
-        # になり全 upload が無言で失敗するので launch 前に必須化している。
-        "REINFORCE_DVC_BUCKET": dvc_bucket,
         "REINFORCE_RUN_ID": run_id,
         "REINFORCE_GIT_SHA": commit_sha,
         "REINFORCE_GIT_BRANCH": branch,
         "REINFORCE_CASE": case,
         "REINFORCE_RUNPOD_OFFER_SNAPSHOT_B64": snapshot_b64,
         "REINFORCE_RUNPOD_MODE": "interactive",
+        # onstart の S3 marker / artifacts / DVC push 先。未設定だと `s3:///...`
+        # になり全 upload が無言で失敗するので通常は launch 前に必須化している。
+        # --no-s3 では空文字で渡す (onstart は `set -u` なので未定義だと落ちる)。
+        "REINFORCE_DVC_BUCKET": dvc_bucket,
     }
+    if aws_creds is not None:
+        env_dict |= {
+            "AWS_ACCESS_KEY_ID": aws_creds.access_key_id,
+            "AWS_SECRET_ACCESS_KEY": aws_creds.secret_access_key,
+            "AWS_DEFAULT_REGION": aws_creds.region,
+        }
     git_pat = load_git_pat()
     if git_pat:
         env_dict["GIT_PAT"] = git_pat
@@ -1534,9 +1558,9 @@ def watch_cmd(
 # `dev/runpod logs --source onstart` (S3 fallback) を使う。
 TAIL_SOURCES: dict[str, str] = {
     "onstart": "tail -F /var/log/onstart.log",
-    "train": "tail -F data/output/models/{family}/{case}/runs/{run_id}/train.log",
-    "gpu": "tail -F data/output/models/{family}/{case}/runs/{run_id}/gpu.log",
-    "system": "tail -F data/output/models/{family}/{case}/runs/{run_id}/system.log",
+    "train": "tail -F data/output/models/{competition}/{family}/{case}/runs/{run_id}/train.log",
+    "gpu": "tail -F data/output/models/{competition}/{family}/{case}/runs/{run_id}/gpu.log",
+    "system": "tail -F data/output/models/{competition}/{family}/{case}/runs/{run_id}/system.log",
 }
 
 
@@ -1591,7 +1615,10 @@ def tail_cmd(
         raise typer.Exit(code=1) from exc
 
     remote_cmd = TAIL_SOURCES[source].format(
-        family=_case_family(case), case=_case_subdir(case), run_id=run_id
+        competition=_case_competition(case),
+        family=_case_family(case),
+        case=_case_subdir(case),
+        run_id=run_id,
     )
     if not follow:
         # `tail -F` を `tail -n 200` に置き換える

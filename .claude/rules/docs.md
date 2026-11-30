@@ -28,7 +28,7 @@ docs/develop/code_explanation/{yyyymmdd}_{scope}/     # when one document is not
 ```
 
 - Written by hand in a three-pass shape: file tree → responsibilities and I/O → step-by-step trace of one real call (e.g. one `dev/runpod train` launch through onstart to `metrics.json`).
-- `{scope}` is the subsystem being explained in snake_case (`simulate_jaxenv`, `gpu_runpod_onstart`).
+- `{scope}` is the subsystem being explained in snake_case (`simulate_orbit_wars_jax`, `gpu_runpod_onstart`).
 - A single Markdown file is the default. Use a directory when the explanation splits into several pages; add a `README.md` there as the index.
 
 ### HTML exception
@@ -45,10 +45,12 @@ docs/develop/code_explanation/{yyyymmdd}_{scope}/     # when one document is not
 Use this exact path scheme:
 
 ```
-docs/experiment/{family}/{yyyymmdd}_case{N}_{topic}/{plan|result|etc.}.md
+docs/experiment/{competition}/{family}/{yyyymmdd}_case{N}_{topic}/{plan|result|etc.}.md
 ```
 
-- **First segment**: the algorithm family the experiment targets — the directory name under `backend/pipeline/` (`ppo`, `dqn`, `sac`, …).
+- **First segment — competition**: the Kaggle competition slug with hyphens (`orbit-wars`), or `gymnasium` for experiments not tied to a competition. Mirrors `backend/pipeline/<competition>/` (which uses underscores: `orbit_wars`).
+- **Second segment — family**: the method group, mirroring `backend/pipeline/<competition>/<family>/` (`reinforce`, `rulebase`, `search`, `imitation`, `evolution`).
+- **Study cases are the exception**: studies that are not a training case (family `simulator`, …) keep their plan and results in the case's own `report/` (`backend/pipeline/<competition>/<family>/case<N>/report/00_plan.md`, `99_main_report.md`, `step_NN_<name>/`), not under `docs/experiment/`. See `.claude/rules/backend/pipeline.md`.
 - **Directory name**: `{yyyymmdd}_case{N}_{topic}` — the date the experiment started, the case number it operates on, and a short snake_case topic.
 - **File name**: `plan.md` for proposals (before running), `result.md` for outcomes (after running), `hypotheses.md` for the case-level hypothesis list + skip list (single source of truth for the `experiment` loop driver — created by `experiment-hypothesize`, updated by `experiment-execution` / `experiment-analysis`), or another short noun (e.g. `analysis.md`, `notes.md`) when none fit. A single experiment directory may contain `hypotheses.md` together with paired `plan.md` / `result.md` (or their `iter{N}_*` variants).
 - **Iterations**: when the same experiment goes through multiple iterations that each warrant their own document, do NOT create new directories. Add files within the existing directory using an `iter{N}_` prefix (e.g. `iter1_result.md`, `iter2_plan.md`, `iter2_result.md`). `hypotheses.md` is **not** iter-prefixed — there is one per directory, and iterations are tracked inside it via the `Iteration log` section + checkbox state on each hypothesis. Keep all iterations under the same directory so the experiment's history stays together.
@@ -57,12 +59,14 @@ docs/experiment/{family}/{yyyymmdd}_case{N}_{topic}/{plan|result|etc.}.md
 ### Examples
 
 ```
-docs/experiment/ppo/20260926_case1_cartpole_baseline/result.md
-docs/experiment/ppo/20261003_case2_gae_lambda/plan.md
-docs/experiment/dqn/20261010_case1_lunarlander/plan.md
-docs/experiment/ppo/20261003_case2_gae_lambda/iter1_result.md   # iteration variant
-docs/experiment/ppo/20261003_case2_gae_lambda/iter2_result.md
-docs/experiment/ppo/20261003_case2_gae_lambda/hypotheses.md     # case-level hypothesis list (one per dir, no iter prefix)
+docs/experiment/gymnasium/reinforce/20260926_case1_cartpole_baseline/result.md   # PPO
+docs/experiment/gymnasium/reinforce/20261003_case2_gae_lambda/plan.md
+docs/experiment/gymnasium/reinforce/20261010_case3_lunarlander_dqn/plan.md       # a different algorithm is a new case
+docs/experiment/orbit-wars/reinforce/20261020_case1_selfplay/plan.md    # competition training case
+docs/experiment/orbit-wars/rulebase/20261020_case1_nearest_target/plan.md  # rule-based bot
+docs/experiment/gymnasium/reinforce/20261003_case2_gae_lambda/iter1_result.md   # iteration variant
+docs/experiment/gymnasium/reinforce/20261003_case2_gae_lambda/iter2_result.md
+docs/experiment/gymnasium/reinforce/20261003_case2_gae_lambda/hypotheses.md     # case-level hypothesis list (one per dir, no iter prefix)
 ```
 
 ### `hypotheses.md` (case-level hypothesis list)
@@ -104,14 +108,14 @@ Lifecycle:
 
 - Don't put dates in file names (`20260419_diagnosis_result.md`). The date belongs to the directory.
 - Don't omit `case{N}` — every experiment is scoped to a specific case.
-- Don't drop non-Markdown artifacts (`*.json`, `*.png`, replay dumps) into `docs/experiment/`. Write them under `data/output/experiment/` and link from the Markdown if needed.
+- Don't drop non-Markdown artifacts (`*.json`, `*.png`, replay dumps) into `docs/experiment/`. Write them under `data/output/experiment/<competition>/<family>/` (or a study case's `output/`) and link from the Markdown if needed.
 - Don't mix experiment results into `docs/develop/reference/`. Reference material is static; experiments are work logs.
 
 ## Cross-references
 
-- Use repo-rooted paths (e.g. `docs/experiment/ppo/20260926_case1_cartpole_baseline/result.md`) when referencing across categories — they survive future reorgs better than relative paths.
+- Use repo-rooted paths (e.g. `docs/experiment/gymnasium/reinforce/20260926_case1_cartpole_baseline/result.md`) when referencing across categories — they survive future reorgs better than relative paths.
 - Within the same category subtree, relative paths (`../20261003_case2_gae_lambda/result.md`) are fine.
-- When referencing artifacts under `data/output/`, write the path as-is (`data/output/experiment/ppo_case1_eval_curve.json`); these files are not git-tracked but are reproducible via DVC.
+- When referencing artifacts under `data/output/`, write the path as-is (`data/output/experiment/gymnasium/reinforce/case1_eval_curve.json`); these files are not git-tracked but are reproducible via DVC.
 
 ## When to add a new experiment directory
 

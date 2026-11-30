@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fixed-seed evaluation of a run's best checkpoint.
 #
-#   dev/evaluate --case ppo/case1 --run 20260926-120000
+#   dev/evaluate --case gymnasium/reinforce/case1 --run 20260926-120000
 #
 # Extra args pass through to evaluate.py.
 set -euo pipefail
@@ -16,7 +16,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 if [[ -z "$CASE" ]]; then
-  echo "Usage: dev/evaluate --case <family>/<caseN> --run <run_id> [args...]" >&2
+  echo "Usage: dev/evaluate --case <competition>/<family>/<caseN> --run <run_id> [args...]" >&2
   exit 1
 fi
 MODULE="pipeline.${CASE//\//.}.evaluate"

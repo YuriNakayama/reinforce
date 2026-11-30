@@ -21,6 +21,7 @@ from gpu.common.auth import load_dvc_bucket
 from gpu.runpod.config.cases import (
     CASE_DEFAULTS,
     DEFAULT_CASE,
+    case_competition,
     case_defaults,
     case_family,
     case_subdir,
@@ -322,6 +323,7 @@ def train(
         branch=branch,
         repo_url=repo_url,
         case=case,
+        case_competition=case_competition(case),
         case_family=case_family(case),
         case_subdir=case_subdir(case),
         train_module=resolved_train_module,

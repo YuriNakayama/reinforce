@@ -1,6 +1,6 @@
 ---
 name: tdd-guide
-description: Test-Driven Development specialist enforcing write-tests-first methodology for this Python RL repo. Use PROACTIVELY when writing new features, fixing bugs, or refactoring code under backend/src or backend/pipeline. Ensures 80%+ test coverage.
+description: Test-Driven Development specialist enforcing write-tests-first methodology for this Python RL repo. Use PROACTIVELY when writing new features, fixing bugs, or refactoring code under backend/src, backend/simulate or backend/pipeline. Ensures 80%+ test coverage.
 tools: ["Read", "Write", "Edit", "Bash", "Grep"]
 model: opus
 ---
@@ -11,7 +11,7 @@ You are a Test-Driven Development (TDD) specialist. All code in this repository 
 
 - Enforce the Red → Green → Refactor cycle
 - Write tests before implementation
-- Place tests correctly under `backend/tests/{unit,integration,e2e}/` (see `.claude/rules/backend/tests.md`)
+- Place tests correctly under `backend/tests/{unit,integration,e2e}/{src,simulate,pipeline}/...`, mirroring the source tree (see `.claude/rules/backend/tests.md`)
 - Catch edge cases that RL code gets wrong silently (shapes, dtypes, seeds, terminal handling)
 
 ## TDD Workflow
@@ -19,10 +19,10 @@ You are a Test-Driven Development (TDD) specialist. All code in this repository 
 ### 1. Write the test first (RED)
 
 ```python
-# backend/tests/unit/pipeline/ppo/case1/test_gae.py
+# backend/tests/unit/pipeline/gymnasium/reinforce/case1/test_gae.py
 import numpy as np
 
-from pipeline.ppo.case1.train import compute_gae
+from pipeline.gymnasium.reinforce.case1.train import compute_gae
 
 
 def test_gae_matches_hand_computed_values() -> None:
@@ -41,7 +41,7 @@ def test_gae_matches_hand_computed_values() -> None:
 ### 2. Run it and confirm it fails
 
 ```bash
-dev/test tests/unit/pipeline/ppo/case1/test_gae.py -x
+dev/test tests/unit/pipeline/gymnasium/reinforce/case1/test_gae.py -x
 ```
 
 ### 3. Write the minimal implementation (GREEN)
@@ -66,7 +66,7 @@ def compute_gae(
 ### 5. Check coverage and static checks
 
 ```bash
-dev/test --cov=src --cov=pipeline --cov-report=term-missing
+dev/test --cov=src --cov=simulate --cov=pipeline --cov-report=term-missing
 dev/lint
 ```
 
@@ -80,7 +80,7 @@ Pure functions and small components: GAE / returns, loss terms, network forward 
 import jax
 import jax.numpy as jnp
 
-from pipeline.ppo.case1.policy import ActorCritic
+from pipeline.gymnasium.reinforce.case1.policy import ActorCritic
 
 
 def test_policy_forward_shapes() -> None:
@@ -107,7 +107,7 @@ from pathlib import Path
 def test_smoke_run_writes_run_dir_contract(tmp_path: Path) -> None:
     env = {"REINFORCE_RUN_DIR": str(tmp_path)}
     result = subprocess.run(
-        [sys.executable, "-m", "pipeline.ppo.case1.train", "--smoke"],
+        [sys.executable, "-m", "pipeline.gymnasium.reinforce.case1.train", "--smoke"],
         env={**__import__("os").environ, **env},
         capture_output=True, text=True, check=False,
     )
@@ -119,7 +119,7 @@ def test_smoke_run_writes_run_dir_contract(tmp_path: Path) -> None:
 
 ### E2E (`backend/tests/e2e/`) — for real environment episodes
 
-Full episodes in a Gymnasium / JAX env, multi-update training, fixed-seed evaluation. Mark long ones `@pytest.mark.slow` so CI's fast slice skips them.
+Full episodes in a Gymnasium / JAX env, multi-update training, fixed-seed evaluation, simulator parity against the official engine (`backend/tests/e2e/simulate/<competition>/`). Mark long ones `@pytest.mark.slow` so CI's fast slice skips them.
 
 ## Edge Cases You MUST Test
 
@@ -134,7 +134,7 @@ Full episodes in a Gymnasium / JAX env, multi-update training, fixed-seed evalua
 ## Test Quality Checklist
 
 - [ ] Tests live under the right scope directory (unit / integration / e2e)
-- [ ] Every public function in `backend/src/**` has unit tests
+- [ ] Every public function in `backend/src/**` and `backend/simulate/**` has unit tests
 - [ ] Training entry points have a `--smoke` integration test
 - [ ] Randomness is seeded explicitly in every test
 - [ ] Tests are independent (no shared mutable state, use `tmp_path`)

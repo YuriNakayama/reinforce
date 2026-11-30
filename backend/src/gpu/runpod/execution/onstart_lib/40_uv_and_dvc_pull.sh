@@ -152,7 +152,7 @@ echo "[onstart] step=mkdir_run"
 # Absolute path: train.py resolves REINFORCE_RUN_DIR, and a relative path would
 # be interpreted from backend/ (the train cwd). The later dvc add / S3 upload
 # use the same absolute path.
-RUNS_PARENT_REL="data/output/models/<CASE_FAMILY>/<CASE_SUBDIR>/runs"
+RUNS_PARENT_REL="data/output/models/<CASE_COMPETITION>/<CASE_FAMILY>/<CASE_SUBDIR>/runs"
 RUN_DIR_ABS="$(pwd)/${RUNS_PARENT_REL}/<RUN_ID>"
 mkdir -p "${RUN_DIR_ABS}"
 
@@ -166,7 +166,7 @@ mkdir -p "${RUN_DIR_ABS}"
 #   - neither exists     -> fresh run, no dvc pull at all.
 # train.py resumes automatically when checkpoint_latest.* is present in
 # REINFORCE_RUN_DIR (run-dir contract, .claude/rules/backend/pipeline.md).
-echo "[onstart] step=dvc_pull cwd=$(pwd) case=<CASE> family=<CASE_FAMILY>"
+echo "[onstart] step=dvc_pull cwd=$(pwd) case=<CASE> competition=<CASE_COMPETITION> family=<CASE_FAMILY>"
 RESUME_FROM="<RESUME_FROM>"
 if [ -z "${RESUME_FROM}" ] || [ "${RESUME_FROM}" = "none" ]; then
   RESUME_FROM="<RUN_ID>"

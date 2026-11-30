@@ -24,7 +24,9 @@ data/
 | `lake/` | Immutable, original. Re-acquisition required if lost | `lake/demonstrations/` (expert trajectories, offline-RL datasets) / `lake/replays/` (episode dumps from external sources) |
 | `processed/` | Intermediate data derived from lake | Parsed trajectories → per-step parquet |
 | `mart/` | Curated data read directly during training/evaluation | `mart/offline/case1/{train,val}.parquet` (offline-RL only; online RL has no mart) |
-| `output/` | Pipeline execution results, regenerable | `output/models/<family>/<case>/runs/<run_id>/` (checkpoints, metrics.json, eval) / `output/experiment/` (aggregated plots, JSON) / `output/benchmark/` (env throughput results) |
+| `output/` | Pipeline execution results, regenerable | `output/models/<competition>/<family>/<case>/runs/<run_id>/` (checkpoints, metrics.json, eval) / `output/experiment/<competition>/<family>/` (aggregated plots, JSON) / `output/benchmark/<competition>/` (env throughput results) |
+
+Exception: result data of a **study case** (`backend/pipeline/<competition>/<family>/case<N>/output/`) lives next to the case, not under `data/output/`. It follows the same rules — git-ignored except stubs, tracked with `dvc add` per `step_NN_<name>/` directory. Inputs it consumes stay in `data/` (e.g. `processed/scenarios/<competition>/<family>/<case>/`).
 
 ## How to choose a layer
 
@@ -36,7 +38,7 @@ data/
 ## Subdirectory naming
 
 - Directly under each layer: split by **use-case domain** (`demonstrations/`, `replays/`, `offline/`, `models/`, `experiment/`, `benchmark/`)
-- Below the domain: split by **family / case** (`models/ppo/case1/`, `offline/case1/`)
+- Below the domain: split by **competition / family / case** (`models/gymnasium/reinforce/case1/`, `experiment/orbit-wars/simulator/`). The competition uses the Kaggle slug with hyphens (`orbit-wars`); `gymnasium` for non-competition work
 
 ## DVC management
 

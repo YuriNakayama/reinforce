@@ -4,7 +4,7 @@
 # Prerequisites:
 #   - Terraform applied (ECR repo + IAM user で credentials 取得済み;
 #     infra/environment/dev の outputs を参照する)
-#   - REINFORCE_DVC_BUCKET (backend/.env と同じ値) が export 済み
+#   - REINFORCE_DVC_BUCKET (.env と同じ値) が export 済み
 #   - AWS credentials available via env / `--profile <name>`
 #   - Docker daemon running (Docker Desktop or colima)
 #

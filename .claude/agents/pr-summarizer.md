@@ -46,13 +46,13 @@ Return exactly this markdown structure to the caller. No preamble, no closing re
 
 ## What
 
-- [Concrete change 1, naming files or modules: e.g. "Add `RolloutBuffer` (`backend/pipeline/ppo/case1/train.py`) for on-policy trajectory storage"]
+- [Concrete change 1, naming files or modules: e.g. "Add `RolloutBuffer` (`backend/pipeline/gymnasium/reinforce/case1/train.py`) for on-policy trajectory storage"]
 - [Concrete change 2]
 - [Concrete change 3]
 
 ## Test plan
 
-- [ ] [How to verify change 1, e.g. "Run `dev/test` — new tests in `backend/tests/unit/pipeline/ppo/case1/test_gae.py` should pass"]
+- [ ] [How to verify change 1, e.g. "Run `dev/test` — new tests in `backend/tests/unit/pipeline/gymnasium/reinforce/case1/test_gae.py` should pass"]
 - [ ] [How to verify change 2]
 - [ ] [Manual / E2E checks if applicable]
 ```

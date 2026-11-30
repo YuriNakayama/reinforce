@@ -114,9 +114,9 @@ Given observations:
 ```jsonl
 {"event":"tool_start","tool":"Grep","input":"pattern: PRNGKey"}
 {"event":"tool_complete","tool":"Grep","output":"Found in 3 files"}
-{"event":"tool_start","tool":"Read","input":"backend/pipeline/ppo/case1/train.py"}
+{"event":"tool_start","tool":"Read","input":"backend/pipeline/gymnasium/reinforce/case1/train.py"}
 {"event":"tool_complete","tool":"Read","output":"[file content]"}
-{"event":"tool_start","tool":"Edit","input":"backend/pipeline/ppo/case1/train.py..."}
+{"event":"tool_start","tool":"Edit","input":"backend/pipeline/gymnasium/reinforce/case1/train.py..."}
 ```
 
 Analysis:

@@ -15,8 +15,8 @@ You are a documentation specialist. Documentation here is part of the experiment
 | `.claude/rules/*.md` | Conventions actually enforced by code and `dev/*` |
 | `.claude/rules/command.md` | The `dev/` directory — every script listed, nothing listed that is gone |
 | `README.md` | Setup and the most common commands |
-| `backend/pipeline/README.md` | Status table: one row per `<family>/case<N>` |
-| `backend/src/**/README.md` | Module purpose and public entry points |
+| `backend/pipeline/README.md` | Status table: one row per `<competition>/<family>/case<N>` |
+| `backend/src/**/README.md`, `backend/simulate/**/README.md` | Module purpose and public entry points |
 | `docs/develop/code_explanation/{yyyymmdd}_{scope}.md` | Explanations of existing code |
 
 Experiment write-ups under `docs/experiment/` belong to the `experiment-*` skills, not to you. Do not rewrite them.
@@ -27,7 +27,7 @@ Experiment write-ups under `docs/experiment/` belong to the `experiment-*` skill
 
 ```bash
 ls dev/                                     # vs .claude/rules/command.md
-ls backend/src backend/pipeline/*/          # vs CLAUDE.md folder tree and pipeline README
+ls backend/src backend/simulate backend/pipeline/*/*/   # vs CLAUDE.md folder tree and pipeline README
 git diff --stat main...HEAD                 # what changed in this branch
 grep -rhoE '`(backend|docs|dev|data|infra)/[^`]+`' .claude docs README.md | sort -u   # referenced paths
 ```
@@ -45,10 +45,10 @@ Check each referenced path exists; list the ones that do not.
 `backend/pipeline/README.md`:
 
 ```markdown
-| Family | Case | Env | Framework | Role / main change |
-|---|---|---|---|---|
-| ppo | case1 | CartPole-v1 | JAX | Smoke baseline |
-| ppo | case2 | LunarLander-v3 | JAX | GAE λ sweep vs case1 |
+| Competition | Family | Case | Env | Framework | Role / main change |
+|---|---|---|---|---|---|
+| gymnasium | reinforce | case1 | CartPole-v1 | JAX | Smoke baseline (PPO) |
+| gymnasium | reinforce | case2 | LunarLander-v3 | JAX | PPO GAE λ sweep vs case1 |
 ```
 
 Add a row when a case directory appears; never delete rows for existing cases.
@@ -59,7 +59,7 @@ There is no `code-explain` skill in this repo; write explanations by hand in thi
 
 1. **File tree** of the scope with one-line responsibilities
 2. **Responsibilities and I/O** per module (inputs, outputs, side effects such as files written or S3 uploads)
-3. **Step-by-step trace** of one real invocation (e.g. `dev/runpod train <sha> --case ppo_case1_smoke` from CLI to onstart to `train.py`)
+3. **Step-by-step trace** of one real invocation (e.g. `dev/runpod train <sha> --case gymnasium_reinforce_case1_smoke` from CLI to onstart to `train.py`)
 
 Save as `docs/develop/code_explanation/{yyyymmdd}_{scope}.md`. State whether numbers were measured or read from a spec, and against which dependency version.
 
@@ -68,7 +68,7 @@ Save as `docs/develop/code_explanation/{yyyymmdd}_{scope}.md`. State whether num
 - [ ] Every path mentioned exists (or is explicitly marked as planned)
 - [ ] Every `dev/*` script is listed in `.claude/rules/command.md`
 - [ ] Code snippets run as written
-- [ ] No references to other projects' files, competitions, or memories
+- [ ] No references to other projects' files, competitions, or memories (this repo's own competitions under `backend/simulate/<competition>/` / `backend/pipeline/<competition>/` are fine)
 - [ ] Dates on dated files match the directory naming rule in `.claude/rules/docs.md`
 
 ## Do Not

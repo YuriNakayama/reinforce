@@ -3,7 +3,8 @@
 # Placeholders are substituted by gpu.vast.instance.render_onstart before upload
 # (values come from the shared case registry gpu/runpod/config/cases.py):
 #   <COMMIT_SHA>, <RUN_ID>, <BRANCH>, <REPO_URL>,
-#   <CASE> (registry key, e.g. ppo_case1_smoke), <CASE_FAMILY> (e.g. ppo),
+#   <CASE> (registry key, e.g. gymnasium_reinforce_case1_smoke),
+#   <CASE_COMPETITION> (e.g. gymnasium), <CASE_FAMILY> (method group, e.g. reinforce),
 #   <CASE_SUBDIR> (e.g. case1), <TRAIN_MODULE> (python -m target),
 #   <CONFIG_ARG> ('' or flags such as '--smoke' / '--config <path>'),
 #   <PREPROCESS_CMD> ('' or 'module.path [--config <path>]'),
@@ -138,7 +139,7 @@ fi
 
 echo "[onstart] step=mkdir_run"
 # 絶対 path: train.py は cwd=backend/ で REINFORCE_RUN_DIR を解決するため。
-RUN_DIR_REL="data/output/models/<CASE_FAMILY>/<CASE_SUBDIR>/runs/<RUN_ID>"
+RUN_DIR_REL="data/output/models/<CASE_COMPETITION>/<CASE_FAMILY>/<CASE_SUBDIR>/runs/<RUN_ID>"
 RUN_DIR_ABS="$(pwd)/${RUN_DIR_REL}"
 mkdir -p "${RUN_DIR_ABS}"
 

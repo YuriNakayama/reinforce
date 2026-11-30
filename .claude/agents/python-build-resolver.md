@@ -41,7 +41,7 @@ uv lock --directory backend            # after editing pyproject.toml
 
 # Syntax check
 python -m py_compile path/to/file.py
-python -m compileall backend/src backend/pipeline
+python -m compileall backend/src backend/simulate backend/pipeline
 ```
 
 ## Error Resolution Workflow
@@ -125,6 +125,8 @@ from utils import helper
 from .utils import helper
 
 # ✅ FIX 2: Absolute import with package
+# (in this repo: bare top-level packages gpu.*, simulate.*, pipeline.* —
+#  pipeline may import simulate/src; simulate and src import only themselves)
 from mypackage.utils import helper
 
 # ✅ FIX 3: Install missing package

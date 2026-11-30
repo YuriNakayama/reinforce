@@ -1,0 +1,11 @@
+# Managed by the skills hub (~/project/98_skills). Do not edit these skills here.
+# Edit the hub copy and run: cd ~/project/98_skills && uv run src/hub.py sync
+# Changed one here anyway? Run: cd ~/project/98_skills && uv run src/hub.py import <repo>
+agent-creator	4b111668b2b2cf10
+dvc	38df375e1d55d45a
+python-to-jax	5ad45f313476906d
+rl-experiment	9feec336f8ba6b0d
+rl-experiment-analysis	409e20827ca0eb1d
+rl-experiment-execution	619ace0a44d36a05
+rl-experiment-hypothesize	04a0af7e1f386ae3
+rl-experiment-plan	0a013211236217d2

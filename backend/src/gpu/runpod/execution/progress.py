@@ -27,7 +27,7 @@ from gpu.common.auth import load_dvc_bucket
 logger = logging.getLogger(__name__)
 
 # Account-specific; see REINFORCE_DVC_BUCKET in .claude/rules/infra.md.
-# Resolved from backend/.env or the environment (pods get it via launch env).
+# Resolved from .env or the environment (pods get it via launch env).
 PROGRESS_BUCKET = load_dvc_bucket(required=False)
 # IAM の dvc-user は `remote/*` 配下にしか PutObject 権限を持たないので、
 # progress / artifacts も `remote/runpod_progress/...` 配下に置く。
