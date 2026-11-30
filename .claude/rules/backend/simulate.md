@@ -14,7 +14,9 @@ backend/simulate/
   <competition>/         Python name of the competition (orbit_wars)
     python/              Reference simulator: the official rules, driven by a Scenario
     kaggle/              Official engine runner: plays episodes, records states + actions
-    jax/                 JAX port (jit + vmap)
+    jax/                 JAX port (jit + vmap): env.py (interface, no fleet cap),
+                         pool.py (fleets of all games in one pool), rollout.py
+                         (training: chunks of turns, overflowed chunk rerun on 2x pool)
     rust/                Rust port: Cargo crate built with maturin into `orbit_wars_rs`
                          (`uv sync --group orbit-wars-rust`, needs cargo on PATH)
     bench_policy.py      Benchmark load policy + reference batch (auto-reset order)
@@ -33,7 +35,7 @@ backend/simulate/
 | No RNG inside the environment. Everything that does not depend on actions (map, comet schedule, …) comes from a **Scenario** built once from the seed | Ports never have to reproduce Python's RNG |
 | `state` holds exactly the official observation's information; anything precomputed is rebuilt from scenario + state inside `step` | Loading a recorded state fully determines the next one |
 | Framework duties the official engine hides (step counter, termination) are explicit | They are easy to lose silently when the framework is stripped |
-| Fixed-capacity ports (JAX) declare their limits in one place and flag overflow instead of dropping silently | Overflow is a parity failure, not a rule change |
+| Fixed-capacity ports (JAX) declare their limits in one place and flag overflow instead of dropping silently; the interface and the training driver rerun with a larger capacity, so no game is ever played under a cap | Overflow is a parity failure, not a rule change |
 
 ## Parity requirements
 

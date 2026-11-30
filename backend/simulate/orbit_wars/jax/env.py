@@ -1,10 +1,12 @@
 """JAX port of the Orbit Wars rules (2 players), driven by a Scenario.
 
 `array_step(scenario, state, actions)` is a pure function over fixed-size
-arrays, so it can be `jit`ted and `vmap`ped over a batch of games. The shared
-interface (`reset` / `step` / `step_many` on reference types, see
-`simulate.orbit_wars.python.env`) wraps it; pick the precision with
-`dtype="f64"|"f32"`. Every rule follows the
+per-game arrays, so it can be `jit`ted and `vmap`ped over a batch of games.
+The shared interface (`reset` / `step` / `step_many` on reference types, see
+`simulate.orbit_wars.python.env`) runs on the shared fleet pool of `pool.py`
+instead, which reuses these rules and has no fleet cap; pick the precision
+with `dtype="f64"|"f32"`. For training, `rollout.py` drives the pool in chunks
+of turns and reruns a chunk that overflowed. Every rule follows the
 Python reference (`simulate.orbit_wars.python.env`, itself bit-identical to the
 official engine) in the same order of operations:
 
@@ -15,7 +17,8 @@ official engine) in the same order of operations:
 Layout: planet slot == planet id (ids are < P_MAX), so "the first planet a
 fleet hits in list order" is the lowest slot index. Fleets live in F_MAX slots
 in any order (list order only matters for the observation, rebuilt by id).
-Launches beyond the free fleet slots set `overflow` instead of failing.
+Launches beyond the free fleet slots set `overflow` instead of failing (the
+per-game slots are kept for the earlier verifications; new code uses the pool).
 
 Floating point: pass `dtype=jnp.float64` (needs `jax_enable_x64`) or
 `jnp.float32`. Integers are int32.
@@ -576,34 +579,70 @@ def make_array_step(
 
 
 # --- interface shared by every env.py (reference types in, reference types out)
+#
+# The interface runs on the shared fleet pool (`pool.py`), not on the per-game
+# `F_MAX` / `M_MAX` slots above, so it has no fleet or launch-order cap: the
+# pool is sized to the fleets already present plus one slot per launch order
+# (a turn cannot launch more fleets than it has orders), and grows on the
+# (then impossible) overflow anyway. Verification 6 of
+# `pipeline/orbit_wars/simulator/case1` matched this pool with the official
+# engine on 481 games up to 21,327 fleets.
 
 DTYPES: dict[str, Any] = {"f64": jnp.float64, "f32": jnp.float32}
 
 
+def _pow2_at_least(n: int, floor: int = 64) -> int:
+    cap = floor
+    while cap < n:
+        cap *= 2
+    return cap
+
+
 @functools.cache
-def _compiled(config: Config, dtype: str) -> tuple[Any, Any, Any]:
-    """(jax dtype, jitted one-game step, jitted many-transition step)."""
+def _compiled(config: Config, dtype: str) -> tuple[Any, Any]:
+    """(jax dtype, jitted pooled step)."""
+    from simulate.orbit_wars.jax import pool
+
     if dtype == "f64":
         jax.config.update("jax_enable_x64", True)  # type: ignore[no-untyped-call]
     jdtype = DTYPES[dtype]
-    one = make_array_step(config, jdtype)
-    many = jax.jit(
-        jax.vmap(
-            lambda sc, st, ac: array_step(sc, st, ac, config, jdtype),
-            in_axes=(None, 0, 0),
-        )
-    )
-    return jdtype, one, many
+    fn = jax.jit(lambda sc, st, od: pool.pool_step(sc, st, od, config, jdtype))
+    return jdtype, fn
+
+
+def _pooled(
+    scenarios: list[Scenario],
+    states: list[State],
+    actions: list[list[list[Move]]],
+    config: Config | None,
+    dtype: str,
+) -> list[State]:
+    from simulate.orbit_wars.jax import pool
+
+    jdtype, fn = _compiled(config or Config(), dtype)
+    n_orders = sum(len(m or []) for a in actions for m in a[:N_PLAYERS])
+    n_fleets = sum(len(s.fleets) for s in states)
+    capacity = _pow2_at_least(n_fleets + n_orders)
+    sc, ps = pool.to_pool(scenarios, states, capacity, jdtype)
+    orders = pool.orders_from_moves(actions, _pow2_at_least(n_orders), jdtype)
+    while True:
+        out = fn(sc, ps, orders)
+        if not bool(out.overflow):
+            break
+        capacity *= 2
+        ps = pool.grow(ps, capacity)
+    return [pool.game_state(s, out, b) for b, s in enumerate(scenarios)]
 
 
 def reset(
     scenario: Scenario, config: Config | None = None, *, dtype: str = "f64"
 ) -> State:
     """State before the first turn, round-tripped through this port's arrays."""
-    jdtype, _, _ = _compiled(config or Config(), dtype)
-    return state_from_jax(
-        scenario, state_to_jax(scenario, _reference_reset(scenario), jdtype)
-    )
+    from simulate.orbit_wars.jax import pool
+
+    jdtype, _ = _compiled(config or Config(), dtype)
+    _, ps = pool.to_pool([scenario], [_reference_reset(scenario)], 64, jdtype)
+    return pool.game_state(scenario, ps, 0)
 
 
 def step(
@@ -614,14 +653,8 @@ def step(
     *,
     dtype: str = "f64",
 ) -> State:
-    """One turn: (scenario, state, actions) -> next state."""
-    jdtype, one, _ = _compiled(config or Config(), dtype)
-    out = one(
-        scenario_to_jax(scenario, jdtype),
-        state_to_jax(scenario, state, jdtype),
-        actions_to_jax(actions, jdtype),
-    )
-    return state_from_jax(scenario, out)
+    """One turn: (scenario, state, actions) -> next state (no fleet cap)."""
+    return _pooled([scenario], [state], [actions], config, dtype)[0]
 
 
 def step_many(
@@ -632,16 +665,7 @@ def step_many(
     *,
     dtype: str = "f64",
 ) -> list[State]:
-    """Independent transitions, computed in one vmapped call."""
-    jdtype, _, many = _compiled(config or Config(), dtype)
-    stack = jax.tree.map(
-        lambda *xs: jnp.stack(xs), *[state_to_jax(scenario, s, jdtype) for s in states]
-    )
-    acts = jax.tree.map(
-        lambda *xs: jnp.stack(xs), *[actions_to_jax(a, jdtype) for a in actions]
-    )
-    out = many(scenario_to_jax(scenario, jdtype), stack, acts)
-    return [
-        state_from_jax(scenario, jax.tree.map(lambda x, i=i: x[i], out))
-        for i in range(len(states))
-    ]
+    """Independent transitions, computed in one pooled call."""
+    if not states:
+        return []
+    return _pooled([scenario] * len(states), states, actions, config, dtype)
