@@ -43,6 +43,7 @@ def test_bounds_are_ordered() -> None:
 
 
 def test_maximizer_floods_and_never_attacks() -> None:
+    pytest.importorskip("orbit_wars_rs")  # play() runs on the Rust batch
     pool = build_pool([0])
     res = adversary.play(
         pool, 2, adversary.Params(switch=100, reserve=0, cap=0), "passive"
