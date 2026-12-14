@@ -1,7 +1,7 @@
 # 工程の記録: Orbit Wars 上位解法の施策の検証計画
 
 > 開始: 2026-12-13 / 状態: 工程 5・6（ツリーと出力イメージのレビュー）でユーザーの回答待ち
-> 成果物: `backend/pipeline/orbit_wars/simulator/case2/report/00_plan.md`（ドラフト）
+> 成果物: `backend/pipeline/orbit_wars/reinforce/plan/00_plan.md`（全体）と、検証ごとの `backend/pipeline/orbit_wars/{simulator,reinforce}/plan/experimentN/`（ドラフト。2026-12-15 に `simulator/case2/report/` から移動）
 
 ## ユーザーの指示（要約）
 

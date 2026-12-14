@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>検証 R3 の出力イメージ（仮のデータ）</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f4f3f0; --surface-1:#fcfcfb; --surface-2:#f0efeb; --border:#e2e0da;
+  --text-primary:#0b0b0b; --text-secondary:#52514e; --text-muted:#8a8984;
+  --grid:#e8e6e1; --axis:#b9b7b0;
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#8a63d2;
+  --good:#1a7f37; --bad:#c4312f; --ref:#8a8984;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#111110; --surface-1:#1a1a19; --surface-2:#232321; --border:#2e2e2c;
+    --text-primary:#f0efec; --text-secondary:#c3c2b7; --text-muted:#8f8e88;
+    --grid:#2a2a28; --axis:#4a4a46;
+    --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#9a7be0;
+    --good:#3fb950; --bad:#f06a68; --ref:#8f8e88;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);
+  font:15px/1.6 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:1120px;margin:0 auto;padding:28px 16px 80px}
+h1{font-size:25px;margin:0 0 4px}
+h2{font-size:20px;margin:56px 0 6px;padding-top:14px;border-top:2px solid var(--border)}
+h3{font-size:16px;margin:30px 0 2px}
+h3 small,h2 small{font-weight:400;color:var(--text-secondary);font-size:13px}
+h4{font-size:14px;margin:0 0 4px}
+.sub{color:var(--text-secondary);margin:0 0 12px;font-size:13.5px}
+.grid{display:grid;gap:14px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(440px,1fr))}
+@media (max-width:520px){.g2{grid-template-columns:1fr}}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:0}
+.mock{background:repeating-linear-gradient(135deg,transparent 0 10px,rgba(196,49,47,.06) 10px 20px),var(--surface-1);
+  border:1.5px solid var(--bad);border-radius:8px;padding:10px 14px;font-size:13.5px;margin:12px 0 0}
+.mock b{color:var(--bad)}
+.tag{display:inline-block;font-size:11px;font-weight:700;color:var(--bad);border:1px solid var(--bad);border-radius:4px;padding:0 5px;margin-left:6px;vertical-align:2px}
+.env{display:inline-block;font-size:11.5px;font-weight:600;color:var(--text-secondary);border:1px solid var(--border);background:var(--surface-2);border-radius:4px;padding:0 6px;margin-left:6px;vertical-align:2px}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--border);padding:5px 8px;text-align:left;vertical-align:top}
+th{color:var(--text-secondary);font-weight:600}
+td.ok{color:var(--good);font-weight:600} td.ng{color:var(--bad);font-weight:600}
+.pre{display:grid;gap:10px;margin:8px 0 10px;font-size:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.pre>div{border-left:3px solid var(--border);padding:2px 0 2px 12px}
+.pre dt{font-size:12px;font-weight:600;color:var(--text-secondary)}
+.pre dd{margin:2px 0 0}
+.act{background:var(--surface-1);border:1px solid var(--border);border-left:4px solid var(--s1);border-radius:6px;padding:9px 14px;font-size:14px;margin:8px 0 0}
+.act b{font-size:12px;color:var(--text-secondary);display:block}
+.hyp{margin:14px 0 0;border:1px solid var(--border);border-radius:12px;padding:12px 14px 14px;background:var(--surface-2)}
+.hyp.t{border-left:5px solid var(--good)} .hyp.f{border-left:5px solid var(--bad)}
+.hh{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.hh .txt{flex:1 1 420px;font-size:14px}
+.hh .id{font-weight:700;margin-right:6px}
+.hh .eff{color:var(--text-secondary);font-size:13px;margin-top:3px}
+.sw{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden;flex:none}
+.sw button{font:inherit;font-size:13px;font-weight:600;padding:4px 12px;border:0;background:var(--surface-1);color:var(--text-secondary);cursor:pointer}
+.sw button.on.t{background:var(--good);color:#fff} .sw button.on.f{background:var(--bad);color:#fff}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--border);padding:8px 0;margin:14px 0 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13.5px}
+.read{font-size:12.5px;color:var(--text-muted);margin:6px 0 0}
+.read div{padding-left:14px;position:relative}
+.read div::before{content:"";position:absolute;left:0;top:.6em;width:8px;height:8px;border-radius:50%;background:currentColor;opacity:.5}
+.read .cur{color:var(--text-primary);font-weight:600}
+.read .cur.t::before{background:var(--good);opacity:1} .read .cur.f::before{background:var(--bad);opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12.5px;color:var(--text-secondary);margin:2px 0 2px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+svg{display:block;width:100%;max-width:600px;height:auto;overflow:visible}
+svg text{font-size:11px;fill:var(--text-secondary);font-variant-numeric:tabular-nums}
+svg .lbl{fill:var(--text-primary)}
+svg .th{fill:var(--bad);font-weight:600}
+.grp{margin:64px 0 -34px;padding:8px 14px;border-radius:8px;background:var(--text-primary);color:var(--bg);font-weight:700;font-size:15px}
+.grp small{font-weight:400;opacity:.8;margin-left:8px}
+.cnt{color:var(--text-secondary);font-size:13px}
+a{color:var(--s1)}
+nav.toc{font-size:13.5px;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px 14px}
+</style>
+</head>
+<body>
+<main>
+<h1>検証 R3: 将来予測の観測 — 出力イメージ<span class="tag">仮のデータ</span></h1>
+<p class="sub">backend/pipeline/orbit_wars/reinforce/plan/experiment3 ・ 設計レビュー用 ・ 2026-12-15 ・ 計画: <a href="00_plan.md">00_plan.md</a> ・ 全体の計画（依存関係・コスト）: <code>backend/pipeline/orbit_wars/reinforce/plan/00_plan.md</code></p>
+<div class="mock"><b>このページの数値はすべて仮のデータです。</b>実験を実行する前に、「どの仮説を、どの図で、どの線を基準に判定するか」を合意するための想定値で、実測ではありません。しきい値（判定線）もすべて仮の値です。</div>
+
+
+
+<div class="bar">
+  <b>想定を切り替える</b>
+  <span class="sw"><button id="allT">すべて真</button><button id="allF">すべて偽</button></span>
+  <span class="cnt">仮説ごとのスイッチでも切り替えられます。図は「真ならこう見える / 偽ならこう見える」の両方を持っていて、検証ごとのアクションは判定ルールから自動で変わります。</span>
+</div>
+
+<h2 style="border:0;margin-top:30px">学習の判定基準と準備<span class="tag">値は仮</span></h2>
+<div class="grid g2">
+<div class="card"><h4>学習の判定基準（学習を伴う仮説に共通）</h4><table>
+<tr><th>項目</th><th>内容</th></tr>
+<tr><td>対戦の組</td><td>条件 A の 3 seed × 条件 B の 3 seed ＝ 9 組。1 組は評価用の盤面 512 件 × 席を入れ替えた 2 試合。合計 9,216 試合</td></tr>
+<tr><td>勝率と信頼区間</td><td>9 組をまとめた勝率。95% 信頼区間は seed の組を単位にしたブートストラップ</td></tr>
+<tr><td><b>優越</b></td><td>信頼区間の下限が 50% ＋ δ を超える</td></tr>
+<tr><td><b>非劣性</b></td><td>信頼区間の下限が 47% を超える</td></tr>
+<tr><td>ノイズの幅 δ</td><td>ベースラインの seed どうしの直接対戦（3 組、各 1,024 試合）で、勝率の 50% からのずれの最大。このページでは仮に 2 ポイント（判定線 52%）</td></tr>
+<tr><td>比べる学習量</td><td>同じステップ数と同じ学習時間の両方を記録。判定は R1-4・R2-2・R3-2 が同じステップ数、R4-2 が同じ学習時間</td></tr>
+</table>
+<p class="read" style="color:var(--text-secondary)">「3 seed すべてで勝率 55% 以上」はやめた。512 試合の勝率の標準誤差は約 2.2 ポイントで、本当の勝率が 55% でも 3 seed すべてが 55% を超える確率は約 12.5% しかないため。</p></div>
+<div class="card"><h4>準備と仕上げ</h4><table>
+<tr><th>名前</th><th>内容</th></tr>
+<tr><td><b>準備 P0</b></td><td>学習用の case を <code>orbit_wars/reinforce/</code> に作る（学習ループ、チェックポイントと再開、直接対戦の評価）</td></tr>
+<tr><td><b>準備 P1</b></td><td>評価用の盤面 512 件と指標を固定し、ベースライン（case1 の観測と行動のまま、艦隊プール型）を 3 seed で学習する</td></tr>
+<tr><td>P1 の合格基準</td><td>3 seed がそれぞれ公式の starter に勝率 90% 以上。満たさなければ 3 億ステップに増やす（1 回だけ）。それでも満たさなければ計画を見直す</td></tr>
+<tr><td><b>判定 D1</b></td><td>検証 S1 の結果。仕上げ F1 以降に使う環境を決める。この計画の学習はすべて艦隊プール型で行う</td></tr>
+<tr><td><b>仕上げ F1</b></td><td>採用した施策を全部入れ、D1 の環境で 3 seed を学習する。実験 S2-3 の測り直しと S2-4 の再確認はこの方策で行う</td></tr>
+</table></div>
+</div>
+
+<div id="body"></div>
+
+</main>
+
+<script>
+/* ---------- 描画の部品 ---------- */
+const W=580;
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;");
+const col=c=>`var(${c})`;
+function ticks(max,n=5){const a=[];for(let i=0;i<=n;i++)a.push(max*i/n);return a}
+function legend(series){
+  if(!series||series.length<2)return"";
+  return `<div class="legend">`+series.map(s=>`<span><i style="background:${col(s.c)}"></i>${esc(s.name)}</span>`).join("")+`</div>`;
+}
+const nf=v=>Number.isInteger(v)?String(v):(Math.abs(v)<10?v.toFixed(1):v.toFixed(0));
+
+/* 横棒（グループまたは積み上げ） */
+function hb(o){
+  const L=o.left||176,R=58,n=o.series.length,st=!!o.stack;
+  const rowH=st?28:Math.max(22,n*13+10),T=o.line?20:8,B=o.xLabel?40:24;
+  const H=T+o.cats.length*rowH+B,pw=W-L-R,x=v=>L+pw*Math.min(v,o.max)/o.max,fmt=o.fmt||nf;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(const t of ticks(o.max)){s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H-B}" stroke="${col("--grid")}"/><text x="${x(t)}" y="${H-B+14}" text-anchor="middle">${fmt(t)}</text>`}
+  o.cats.forEach((c,i)=>{
+    const y0=T+i*rowH;
+    s+=`<text class="lbl" x="${L-8}" y="${y0+rowH/2+4}" text-anchor="end">${esc(c)}</text>`;
+    if(st){
+      let acc=0;const h=rowH-10;
+      o.series.forEach(se=>{const v=se.v[i];if(v>0)s+=`<rect x="${x(acc)}" y="${y0+5}" width="${Math.max(0,x(acc+v)-x(acc)-1)}" height="${h}" rx="2" style="fill:${col(se.c)}"><title>${esc(se.name)}: ${fmt(v)}</title></rect>`;acc+=v});
+      s+=`<text class="lbl" x="${x(acc)+5}" y="${y0+rowH/2+4}">${fmt(acc)}</text>`;
+    }else{
+      const h=Math.min(13,(rowH-8)/n);
+      o.series.forEach((se,j)=>{const v=se.v[i],yy=y0+4+j*h;
+        s+=`<rect x="${L}" y="${yy}" width="${Math.max(0,x(v)-L)}" height="${h-2}" rx="2" style="fill:${col(se.c)}"/><text class="lbl" x="${x(v)+5}" y="${yy+h-3}">${fmt(v)}</text>`});
+    }
+  });
+  s+=`<line x1="${L}" x2="${L}" y1="${T}" y2="${H-B}" stroke="${col("--axis")}"/>`;
+  if(o.line){const lx=x(o.line.v);s+=`<line x1="${lx}" x2="${lx}" y1="${T-4}" y2="${H-B}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/><text class="th" x="${lx}" y="${T-8}" text-anchor="${lx>W-120?"end":"middle"}">${esc(o.line.label)}</text>`}
+  if(o.xLabel)s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle">${esc(o.xLabel)}</text>`;
+  return legend(o.series)+s+`</svg>`;
+}
+
+/* 折れ線（横軸はカテゴリ） */
+function ln(o){
+  const L=52,R=o.right||70,T=14,B=o.xLabel?46:28,H=250,pw=W-L-R,ph=H-T-B,n=o.x.length;
+  const min=o.min||0,x=i=>L+pw*i/(n-1),y=v=>T+ph*(1-(v-min)/(o.max-min)),fmt=o.fmt||nf;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(let i=0;i<=5;i++){const v=min+(o.max-min)*i/5;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${col("--grid")}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+  o.x.forEach((c,i)=>{s+=`<text x="${x(i)}" y="${H-B+15}" text-anchor="middle">${esc(c)}</text>`});
+  (o.lines||[]).forEach(l=>{s+=`<line x1="${L}" x2="${W-R}" y1="${y(l.v)}" y2="${y(l.v)}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/><text class="th" x="${W-R+4}" y="${y(l.v)+4}">${esc(l.label)}</text>`});
+  o.series.forEach(se=>{
+    const pts=se.v.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+    s+=`<polyline points="${pts}" fill="none" style="stroke:${col(se.c)}" stroke-width="${se.thin?1:2.4}" ${se.thin?'opacity=".45"':""} stroke-linejoin="round"/>`;
+    if(!se.thin)se.v.forEach((v,i)=>{s+=`<circle cx="${x(i)}" cy="${y(v)}" r="2.6" style="fill:${col(se.c)}"><title>${esc(se.name)} ${esc(o.x[i])}: ${fmt(v)}</title></circle>`});
+  });
+  s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="${col("--axis")}"/>`;
+  if(o.xLabel)s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle">${esc(o.xLabel)}</text>`;
+  if(o.yLabel)s+=`<text x="12" y="${T+ph/2}" text-anchor="middle" transform="rotate(-90 12 ${T+ph/2})">${esc(o.yLabel)}</text>`;
+  return legend(o.series.filter(s=>!s.thin))+s+`</svg>`;
+}
+
+/* 点（条件 × seed ごとの値と平均） */
+function dots(o){
+  const L=52,R=70,T=14,B=30,H=230,pw=W-L-R,ph=H-T-B,n=o.cats.length,fmt=o.fmt||(v=>v+"%");
+  const y=v=>T+ph*(1-(v-o.min)/(o.max-o.min)),x=i=>L+pw*(i+.5)/n;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(let i=0;i<=5;i++){const v=o.min+(o.max-o.min)*i/5;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="${col("--grid")}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v)}</text>`}
+  if(o.line)s+=`<line x1="${L}" x2="${W-R}" y1="${y(o.line.v)}" y2="${y(o.line.v)}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/><text class="th" x="${W-R+4}" y="${y(o.line.v)+4}">${esc(o.line.label)}</text>`;
+  o.cats.forEach((c,i)=>{
+    const p=o.pts[i],m=p.reduce((a,b)=>a+b,0)/p.length;
+    s+=`<text class="lbl" x="${x(i)}" y="${H-B+16}" text-anchor="middle">${esc(c)}</text>`;
+    p.forEach((v,j)=>{s+=`<circle cx="${x(i)+(j-(p.length-1)/2)*16}" cy="${y(v)}" r="5" style="fill:${col("--s1")}" opacity=".8"><title>seed ${j}: ${fmt(v)}</title></circle>`});
+    s+=`<line x1="${x(i)-34}" x2="${x(i)+34}" y1="${y(m)}" y2="${y(m)}" stroke="${col("--text-primary")}" stroke-width="2"/><text class="lbl" x="${x(i)+38}" y="${y(m)+4}">平均 ${fmt(Math.round(m*10)/10)}</text>`;
+  });
+  s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="${col("--axis")}"/>`;
+  return `<div class="legend"><span><i style="background:${col("--s1")};border-radius:50%"></i>seed ごとの値</span><span><i style="background:${col("--text-primary")};height:3px"></i>3 seed の平均</span></div>`+s+`</svg>`;
+}
+
+/* 散布図 */
+function sc(o){
+  const L=56,R=24,T=14,B=44,H=270,pw=W-L-R,ph=H-T-B,xf=o.xFmt||nf,yf=o.yFmt||nf;
+  const x=v=>L+pw*(v-o.xMin)/(o.xMax-o.xMin),y=v=>T+ph*(1-(v-o.yMin)/(o.yMax-o.yMin));
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  if(o.shade){const[a,b,c,d]=o.shade;s+=`<rect x="${x(a)}" y="${y(d)}" width="${x(b)-x(a)}" height="${y(c)-y(d)}" style="fill:${col("--good")}" opacity=".1"/><text x="${x(b)-6}" y="${y(c)-6}" text-anchor="end" style="fill:${col("--good")};font-weight:600">${esc(o.shadeLabel||"")}</text>`}
+  for(let i=0;i<=5;i++){const vx=o.xMin+(o.xMax-o.xMin)*i/5,vy=o.yMin+(o.yMax-o.yMin)*i/5;
+    s+=`<line x1="${x(vx)}" x2="${x(vx)}" y1="${T}" y2="${H-B}" stroke="${col("--grid")}"/><text x="${x(vx)}" y="${H-B+15}" text-anchor="middle">${xf(vx)}</text>`;
+    s+=`<line x1="${L}" x2="${W-R}" y1="${y(vy)}" y2="${y(vy)}" stroke="${col("--grid")}"/><text x="${L-6}" y="${y(vy)+4}" text-anchor="end">${yf(vy)}</text>`}
+  if(o.vline)s+=`<line x1="${x(o.vline)}" x2="${x(o.vline)}" y1="${T}" y2="${H-B}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  if(o.hline)s+=`<line x1="${L}" x2="${W-R}" y1="${y(o.hline)}" y2="${y(o.hline)}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  o.pts.forEach(p=>{s+=`<circle cx="${x(p.x)}" cy="${y(p.y)}" r="6" style="fill:${col(p.c)}" opacity=".85"><title>${esc(p.name)}: ${xf(p.x)} / ${yf(p.y)}</title></circle>`;
+    if(p.label)s+=`<text class="lbl" x="${x(p.x)+(p.left?-9:9)}" y="${y(p.y)+4+(p.dy||0)}" text-anchor="${p.left?"end":"start"}">${esc(p.label)}</text>`});
+  s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle">${esc(o.xLabel)}</text><text x="12" y="${T+ph/2}" text-anchor="middle" transform="rotate(-90 12 ${T+ph/2})">${esc(o.yLabel)}</text>`;
+  return (o.legend?legend(o.legend):"")+s+`</svg>`;
+}
+
+/* ヒートマップ */
+function heat(o){
+  const L=70,T=26,cw=(W-L-20)/o.cols.length,ch=44,H=T+o.rows.length*ch+26;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  o.cols.forEach((c,j)=>{s+=`<text x="${L+cw*(j+.5)}" y="${T-8}" text-anchor="middle">${esc(c)}</text>`});
+  o.rows.forEach((r,i)=>{
+    s+=`<text class="lbl" x="${L-8}" y="${T+ch*(i+.5)+4}" text-anchor="end">${esc(r)}</text>`;
+    o.v[i].forEach((v,j)=>{const ok=v>=o.th,op=ok?.12+.5*(v-o.th)/(100-o.th):.15+.6*(o.th-v)/o.th;
+      s+=`<rect x="${L+cw*j+2}" y="${T+ch*i+2}" width="${cw-4}" height="${ch-4}" rx="4" style="fill:${col(ok?"--good":"--bad")}" opacity="${op.toFixed(2)}"/><text class="lbl" x="${L+cw*(j+.5)}" y="${T+ch*(i+.5)+5}" text-anchor="middle" style="font-size:13px;font-weight:600">${v}%</text>`});
+  });
+  s+=`<text x="${L+(W-L-20)/2}" y="${H-6}" text-anchor="middle">${esc(o.xLabel)}（緑は判定線 ${o.th}% 以上、赤は未満）</text>`;
+  return s+`</svg>`;
+}
+
+/* 箱ひげ（横） */
+function box(o){
+  const L=o.left||150,R=50,T=o.line?20:8,B=o.xLabel?40:24,rowH=34,H=T+o.cats.length*rowH+B,pw=W-L-R,fmt=o.fmt||nf;
+  const x=v=>L+pw*Math.min(v,o.max)/o.max;
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(const t of ticks(o.max)){s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${T}" y2="${H-B}" stroke="${col("--grid")}"/><text x="${x(t)}" y="${H-B+14}" text-anchor="middle">${fmt(t)}</text>`}
+  o.cats.forEach((c,i)=>{const[a,q1,m,q3,b]=o.b[i],yy=T+i*rowH+rowH/2,cc=col((o.c&&o.c[i])||"--s1");
+    s+=`<text class="lbl" x="${L-8}" y="${yy+4}" text-anchor="end">${esc(c)}</text>`;
+    s+=`<line x1="${x(a)}" x2="${x(b)}" y1="${yy}" y2="${yy}" style="stroke:${cc}" stroke-width="1.5"/><line x1="${x(a)}" x2="${x(a)}" y1="${yy-5}" y2="${yy+5}" style="stroke:${cc}" stroke-width="1.5"/><line x1="${x(b)}" x2="${x(b)}" y1="${yy-5}" y2="${yy+5}" style="stroke:${cc}" stroke-width="1.5"/>`;
+    s+=`<rect x="${x(q1)}" y="${yy-9}" width="${x(q3)-x(q1)}" height="18" rx="2" style="fill:${cc}" opacity=".35"/><line x1="${x(m)}" x2="${x(m)}" y1="${yy-9}" y2="${yy+9}" style="stroke:${cc}" stroke-width="2.5"/>`;
+    s+=`<text class="lbl" x="${x(b)+6}" y="${yy+4}">最大 ${fmt(b)}</text>`});
+  if(o.line){const lx=x(o.line.v);s+=`<line x1="${lx}" x2="${lx}" y1="${T-4}" y2="${H-B}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/><text class="th" x="${lx}" y="${T-8}" text-anchor="middle">${esc(o.line.label)}</text>`}
+  if(o.xLabel)s+=`<text x="${L+pw/2}" y="${H-6}" text-anchor="middle">${esc(o.xLabel)}</text>`;
+  return s+`</svg>`;
+}
+
+/* 表。セルの先頭が + なら良、! なら悪 */
+function tb(o){
+  const cell=c=>{c=String(c);const k=c[0]==="+"?"ok":c[0]==="!"?"ng":"";return `<td${k?` class="${k}"`:""}>${esc(k?c.slice(1):c)}</td>`};
+  return `<div style="overflow-x:auto"><table><tr>${o.head.map(h=>`<th>${esc(h)}</th>`).join("")}</tr>${o.rows.map(r=>`<tr>${r.map(cell).join("")}</tr>`).join("")}</table></div>`;
+}
+/* 区間つきの点（まとめた勝率と 95% 信頼区間。info の行は判定に使わない） */
+function ci(o){
+  const L=o.left||200,R=130,T=22,B=30,rowH=40,H=T+o.cats.length*rowH+B,pw=W-L-R,fmt=v=>v.toFixed(1)+"%";
+  const x=v=>L+pw*(Math.min(Math.max(v,o.min),o.max)-o.min)/(o.max-o.min);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+  for(let i=0;i<=5;i++){const v=o.min+(o.max-o.min)*i/5;s+=`<line x1="${x(v)}" x2="${x(v)}" y1="${T}" y2="${H-B}" stroke="${col("--grid")}"/><text x="${x(v)}" y="${H-B+14}" text-anchor="middle">${nf(v)}%</text>`}
+  o.cats.forEach((c,i)=>{const[lo,m,hi]=o.ci[i],yy=T+i*rowH+rowH/2,inf=(o.info||[]).includes(i),cc=col(inf?"--ref":lo>o.line.v?"--good":"--bad");
+    s+=`<text class="lbl" x="${L-8}" y="${yy+4}" text-anchor="end">${esc(c)}</text>`;
+    for(let j=0;j<9;j++){const v=m+(hi-lo)*.75*Math.sin(j*2.3+i*1.1+m);s+=`<circle cx="${x(v)}" cy="${yy+((j%3)-1)*6}" r="2.6" style="fill:${col("--ref")}" opacity=".45"><title>seed の組 ${j+1}: ${fmt(v)}</title></circle>`}
+    s+=`<line x1="${x(lo)}" x2="${x(hi)}" y1="${yy}" y2="${yy}" style="stroke:${cc}" stroke-width="2.5"/><line x1="${x(lo)}" x2="${x(lo)}" y1="${yy-7}" y2="${yy+7}" style="stroke:${cc}" stroke-width="2.5"/><line x1="${x(hi)}" x2="${x(hi)}" y1="${yy-7}" y2="${yy+7}" style="stroke:${cc}" stroke-width="2.5"/>`;
+    s+=`<circle cx="${x(m)}" cy="${yy}" r="5.5" style="fill:${cc}"><title>${esc(c)}: ${fmt(m)}（${fmt(lo)}〜${fmt(hi)}）</title></circle><text class="lbl" x="${x(hi)+10}" y="${yy+4}">${fmt(m)}（下限 ${fmt(lo)}）</text>`});
+  const lx=x(o.line.v);s+=`<line x1="${lx}" x2="${lx}" y1="${T-4}" y2="${H-B}" stroke="${col("--bad")}" stroke-width="1.5" stroke-dasharray="5 4"/><text class="th" x="${lx}" y="${T-8}" text-anchor="middle">${esc(o.line.label)}</text>`;
+  s+=`<line x1="${L}" x2="${W-R}" y1="${H-B}" y2="${H-B}" stroke="${col("--axis")}"/>`;
+  return `<div class="legend"><span><i style="background:${col("--good")};border-radius:50%"></i>まとめた勝率と 95% 信頼区間（緑: 下限が線を超える、赤: 超えない、灰: 記録のみ）</span><span><i style="background:${col("--ref")};border-radius:50%;opacity:.6"></i>seed の組ごとの勝率（9 組）</span></div>`+s+`</svg>`;
+}
+const DRAW={hb,ln,dots,sc,heat,box,tb,ci};
+
+/* 学習曲線の仮データ（決まった形のゆらぎ） */
+const STEPS=["0","20","40","60","80","100"];
+function curve(final,k,seed,start=50){return STEPS.map((_,i)=>Math.round((start+(final-start)*(1-Math.exp(-k*i))/(1-Math.exp(-k*5))+(i&&i<5?Math.sin(i*2.1+seed*1.7)*1.6:0))*10)/10)}
+function seeds(finals,k,c,name){const a=finals.map((f,j)=>({name:"seed "+j,c,v:curve(f,k,j),thin:true}));
+  const m=STEPS.map((_,i)=>Math.round(a.reduce((s,x)=>s+x.v[i],0)/a.length*10)/10);return a.concat([{name,c,v:m}])}
+
+/* ---------- 計画の内容と仮データ ---------- */
+const AG=["starter 同士","計測用の方策・少ない","計測用の方策・標準","計測用の方策・多い","PPO 初期の重み","PPO 学習途中","艦隊数最大化 vs 何もしない","艦隊数最大化 vs starter","艦隊数最大化 vs 自分自身"];
+const PARTS=(a,b,c,d,n2)=>[{name:"環境",c:"--s1",v:a},{name:n2,c:"--s2",v:b},{name:"方策",c:"--s4",v:c},{name:"更新",c:"--ref",v:d}];
+const pct=v=>nf(v)+"%";
+const E=(id,title,type,t,f,rt,rf)=>({id,title,type,t,f,rt,rf});
+
+const V=[
+{id:"R3",cat:"モデル",name:"将来予測の観測",
+ why:"飛行中の艦隊がこの先どう決着するかを、方策が自分で推測しなくて済むようにし、同じ学習量で強くするため（上位 12 件中 11 件が採用）。",
+ q:"①艦隊の到着予定（惑星ごとに、何ターン後に誰の艦が何隻着くか）を観測に入れると強くなるか。②そこに「誰も新しく発射しない場合に、各惑星が何ターン後に誰のものになり、何隻になるか」を足すと、さらに強くなるか。③何ターン先まで計算すれば、計算のコストに見合うか。",
+ tr:"先まで見るほど情報が増えるが、毎ターンの計算が増える（13 位は 50 ターンを過剰と振り返り、20〜24 ターンが妥当としている。50 ターンはコストだけ測り、学習しない）。ベースラインの観測には惑星ごとの艦隊の情報がないので、戦闘の決着を計算しない「到着ビンのみ」を対照の条件に置き、将来予測の効果と艦隊の情報の効果を分ける。",
+ rule:"将来予測のターン数の候補は、R3-1-a が真なら 20、偽なら 8。R3-2-a が真 → 将来予測を入れる（候補が 20 で R3-2-b が真なら 8 ターン、偽なら 20 ターン）。R3-2-a が偽で R3-2-c が真 → 到着ビンのみ入れる。R3-2-a・R3-2-c が偽 → 入れない。",
+ act:s=>{if(s["R3-2-a"])return !s["R3-1-a"]?"将来予測を 8 ターン先まで入れる（20 ターンはコストが上限を超えるため学習しない）":s["R3-2-b"]?"将来予測を 8 ターン先まで入れる（短くしても大きく落ちない）":"将来予測を 20 ターン先まで入れる";return s["R3-2-c"]?"到着ビンのみ入れる（決着まで計算しても、さらには強くならない）":"入れない（艦隊の情報を足しても強くならない）"},
+ ex:[
+ {id:"R3-1",name:"観測の生成コスト",env:"RTX 4090・準備 P0 の後",how:"到着ビンのみと、将来予測つきの観測（8 / 20 / 50 ターン）の生成時間を、PPO の 1 回の時間の内訳として測る。計算には実験 S1-1 の「発射 → 命中先と到着ターン」の関数を使う。",
+  hy:[{id:"R3-1-a",c:"20 ターン先までの将来予測を入れても、PPO の 1 回の時間の増加は、到着ビンのみに対して 30% 以内。",eff:"真: 20 ターンを候補にする / 偽: 8 ターンを候補にし、20 ターンは学習しない",
+   ev:[
+   E("R3-1-a-1","PPO の 1 回の時間の内訳（到着ビンのみを 100% とした相対値）","hb",{cats:["到着ビンのみ","8 ターン先まで","20 ターン先まで","50 ターン先まで"],left:120,stack:true,series:PARTS([15,15,15,15],[3,9,20,52],[12,12,12,12],[70,70,70,70],"観測"),max:240,fmt:pct,line:{v:130,label:"130%"}},{cats:["到着ビンのみ","8 ターン先まで","20 ターン先まで","50 ターン先まで"],left:120,stack:true,series:PARTS([15,15,15,15],[3,22,48,118],[12,12,12,12],[70,70,70,70],"観測"),max:240,fmt:pct,line:{v:130,label:"130%"}},"20 ターンの合計が線より左","観測の層が急に伸び、20 ターンで線を超える"),
+   ]}]},
+ {id:"R3-2",name:"学習への効果",env:"学習・3 seed",how:"4 条件（なし ＝ ベースライン / 到着ビンのみ / 8 ターン / 20 ターン）を 3 seed ずつ学習し、「学習の判定基準」で比べる。「8 ターン 対 到着ビンのみ」も記録する。",
+  hy:[
+  {id:"R3-2-a",c:"将来予測つき（候補のターン数。R3-1-a が真なら 20）は、到着ビンのみに優越する。",eff:"真: 将来予測を入れる / 偽: 将来予測は入れない",
+   ev:[
+   E("R3-2-a-1","学習の進みと、ベースライン（なし）への勝率","ln",{x:STEPS,series:seeds([64,61,66],.8,"--s1","20 ターン（3 seed の平均）").concat([{name:"到着ビンのみ（3 seed の平均）",c:"--ref",v:curve(56,.8,1)}]),min:40,max:70,fmt:pct,lines:[{v:52,label:"50%＋δ"}],xLabel:"学習ステップ（百万）"},{x:STEPS,series:seeds([57,55,58],.8,"--s1","20 ターン（3 seed の平均）").concat([{name:"到着ビンのみ（3 seed の平均）",c:"--ref",v:curve(56,.8,1)}]),min:40,max:70,fmt:pct,lines:[{v:52,label:"50%＋δ"}],xLabel:"学習ステップ（百万）"},"20 ターンが到着ビンのみより上（参考。判定は図 R3-2-a-2）","2 本が重なる"),
+   E("R3-2-a-2","「到着ビンのみ」との直接対戦の勝率と 95% 信頼区間","ci",{cats:["20 ターン 対 到着ビンのみ","8 ターン 対 到着ビンのみ（記録のみ）"],left:230,ci:[[54.0,57.1,60.0],[52.2,55.0,57.9]],info:[1],min:40,max:70,line:{v:52,label:"50%＋δ"}},{cats:["20 ターン 対 到着ビンのみ","8 ターン 対 到着ビンのみ（記録のみ）"],left:230,ci:[[48.0,51.0,54.1],[47.5,50.3,53.2]],info:[1],min:40,max:70,line:{v:52,label:"50%＋δ"}},"20 ターンの区間が線より右","区間が線をまたぐ"),
+   ]},
+  {id:"R3-2-b",c:"8 ターンは 20 ターンに非劣性である（直接対戦の信頼区間の下限が 47% を超える）。",eff:"真: 8 ターンを採用 / 偽: 20 ターンを採用",
+   ev:[
+   E("R3-2-b-1","コストと強さの関係","sc",{pts:[{x:100,y:50,name:"到着ビンのみ",label:"到着ビンのみ",c:"--ref"},{x:103,y:55,name:"8 ターン",label:"8 ターン（20 ターンとの直接対戦の下限 47.8%）",c:"--s3"},{x:121,y:57.1,name:"20 ターン",label:"20 ターン",c:"--s1",left:true}],xMin:95,xMax:130,yMin:45,yMax:65,xFmt:v=>nf(v)+"%",yFmt:v=>nf(v)+"%",xLabel:"PPO の 1 回の時間（到着ビンのみ ＝ 100%）",yLabel:"「到着ビンのみ」への勝率"},{pts:[{x:100,y:50,name:"到着ビンのみ",label:"到着ビンのみ",c:"--ref"},{x:103,y:51,name:"8 ターン",label:"8 ターン（20 ターンとの直接対戦の下限 41.5%）",c:"--s3"},{x:121,y:57.1,name:"20 ターン",label:"20 ターン",c:"--s1",left:true}],xMin:95,xMax:130,yMin:45,yMax:65,xFmt:v=>nf(v)+"%",yFmt:v=>nf(v)+"%",xLabel:"PPO の 1 回の時間（到着ビンのみ ＝ 100%）",yLabel:"「到着ビンのみ」への勝率"},"8 ターンが左上にあり、20 ターンとの直接対戦の下限が 47% を超える","8 ターンは到着ビンのみに近く、20 ターンだけが上にある"),
+   ]},
+  {id:"R3-2-c",c:"到着ビンのみは、なし（ベースライン）に優越する。",eff:"真: R3-2-a が偽でも到着ビンを入れる / 偽: 艦隊の情報を足しても強くならない",
+   ev:[
+   E("R3-2-c-1","「到着ビンのみ」対「なし」の勝率と 95% 信頼区間","ci",{cats:["到着ビンのみ 対 なし"],ci:[[55.5,58.4,61.2]],min:40,max:70,line:{v:52,label:"50%＋δ"}},{cats:["到着ビンのみ 対 なし"],ci:[[47.9,50.6,53.4]],min:40,max:70,line:{v:52,label:"50%＋δ"}},"区間が線より右","区間が線をまたぐ"),
+   ]}]}]}
+];
+
+/* ---------- 組み立て ---------- */
+const STAGE={"S1-1":"1","S1-2":"2","S2-1":"1","S2-2":"1","S2-3":"1","S2-4":"1","R1-1":"3","R1-2":"1","R1-3":"2","R1-4":"4","R2-1":"1","R2-2":"3","R3-1":"2","R3-2":"4","R4-1":"3","R4-2":"4","S3-1":"1","S3-2":"3","S3-3":"4"};
+const GRP={"シミュレータ":["分類 A","環境と、公式との差を確かめる"],"モデル":["分類 B","方策の入力・行動・学習の施策を決める（2 人戦。学習は艦隊プール型で行う）"],"ゲーム構造":["分類 C","対戦の人数を広げる"]};
+const S={};
+V.forEach(v=>v.ex.forEach(e=>e.hy.forEach(h=>{S[h.id]=true})));
+const $=id=>document.getElementById(id);
+
+function hypHTML(h){
+  const st=S[h.id],k=st?"t":"f";
+  const evs=h.ev.map(e=>`<div class="card"><h4>図 ${e.id}　${esc(e.title)}<span class="tag">仮</span></h4>${DRAW[e.type](st?e.t:e.f)}
+    <div class="read"><div class="${st?"cur t":""}">真なら: ${esc(e.rt)}</div><div class="${st?"":"cur f"}">偽なら: ${esc(e.rf)}</div></div></div>`).join("");
+  return `<div class="hh"><div class="txt"><span class="id">仮説 ${h.id}</span>${esc(h.c)}<div class="eff">${esc(h.eff)}</div></div>
+    <span class="sw"><button class="t ${st?"on":""}" data-h="${h.id}" data-v="1">真の想定</button><button class="f ${st?"":"on"}" data-h="${h.id}" data-v="0">偽の想定</button></span></div>
+    <div class="grid g2">${evs}</div>`;
+}
+function renderHyp(h){const el=$("h-"+h.id);el.className="hyp "+(S[h.id]?"t":"f");el.innerHTML=hypHTML(h)}
+function renderActs(){
+  V.forEach(v=>{$("act-"+v.id).innerHTML=`<b>今の想定でのアクション（判定ルールから）</b>${esc(v.act(S))}`});
+  let s=`<tr><th>検証</th><th>分類</th><th>何のために</th><th>何を明らかにするか</th><th>実験</th><th>仮説（緑は真、赤は偽の想定）</th><th>図</th><th>今の想定でのアクション</th></tr>`,te=0,th=0,tv=0;
+  V.forEach(v=>{const hs=v.ex.flatMap(e=>e.hy),n=hs.reduce((a,h)=>a+h.ev.length,0);te+=v.ex.length;th+=hs.length;tv+=n;
+    s+=`<tr><td><a href="#v${v.id}"><b>${v.id}. ${esc(v.name)}</b></a></td><td style="white-space:nowrap">${GRP[v.cat][0].slice(3)}・${esc(v.cat)}</td><td>${esc(v.why.split("。")[0])}。</td><td>${esc(v.q)}</td><td>${v.ex.length}</td><td>${hs.map(h=>`<span style="color:${col(S[h.id]?"--good":"--bad")};font-weight:600;white-space:nowrap">${h.id}</span>`).join(" ")}</td><td>${n}</td><td>${esc(v.act(S))}</td></tr>`});
+  s+=`<tr><td><b>合計</b></td><td></td><td></td><td></td><td><b>${te}</b></td><td><b>${th}</b></td><td><b>${tv}</b></td><td></td></tr>`;
+  if($("summary"))$("summary").innerHTML=s;
+}
+function build(){
+  if($("toc"))$("toc").innerHTML=V.map(v=>`<a href="#v${v.id}">検証 ${v.id}: ${esc(v.name)}</a>`).join("");
+  $("body").innerHTML=V.map((v,i)=>((i===0||V[i-1].cat!==v.cat)?`<div class="grp">${GRP[v.cat][0]}: ${esc(v.cat)}<small>${esc(GRP[v.cat][1])}</small></div>`:"")+`<h2 id="v${v.id}">検証 ${v.id}: ${esc(v.name)}<span class="env">${esc(v.cat)}</span></h2>
+    <dl class="pre"><div><dt>問い: 何のために</dt><dd>${esc(v.why)}</dd></div><div><dt>問い: 何を明らかにするか</dt><dd>${esc(v.q)}</dd></div><div><dt>トレードオフ</dt><dd>${esc(v.tr)}</dd></div><div><dt>判定ルール</dt><dd>${esc(v.rule)}</dd></div></dl>
+    <div class="act" id="act-${v.id}"></div>`+
+    v.ex.map(e=>`<h3>実験 ${e.id}: ${esc(e.name)}<span class="env">波 ${STAGE[e.id]}</span><span class="env">${esc(e.env)}</span></h3><p class="sub">${esc(e.how)}</p>`+
+      e.hy.map(h=>`<div class="hyp" id="h-${h.id}"></div>`).join("")).join("")).join("");
+  V.forEach(v=>v.ex.forEach(e=>e.hy.forEach(renderHyp)));
+  renderActs();
+}
+const allH=()=>V.flatMap(v=>v.ex.flatMap(e=>e.hy));
+document.addEventListener("click",ev=>{
+  const b=ev.target.closest("button");if(!b)return;
+  if(b.id==="allT"||b.id==="allF"){const val=b.id==="allT";allH().forEach(h=>{S[h.id]=val;renderHyp(h)});renderActs();return}
+  if(b.dataset.h){S[b.dataset.h]=b.dataset.v==="1";renderHyp(allH().find(h=>h.id===b.dataset.h));renderActs()}
+});
+build();
+</script>
+</body>
+</html>
